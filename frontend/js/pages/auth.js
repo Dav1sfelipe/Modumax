@@ -7,7 +7,7 @@ const wanted = params.get('voltar') ?? '';
 const back = /^\/(?![/\\])/.test(wanted) ? wanted : '/conta';
 const keep = back === '/conta' ? '' : `?voltar=${encodeURIComponent(back)}`;
 const main = $('main');
-const page = location.pathname.slice(1);
+const page = location.pathname.split('/').at(-1);
 
 await start();
 if (session.user && page !== 'redefinir-senha') location.replace(back);

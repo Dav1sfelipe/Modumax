@@ -217,3 +217,15 @@ O GitHub Codespaces cria um computador temporário na nuvem, com Node.js e Postg
 Para voltar depois, abra **Code > Codespaces** e escolha o Codespace existente: os dados continuam lá. Se a loja não estiver ligada, rode `npm start` no terminal. Sem chaves do Mercado Pago, o checkout mostra que o pagamento está indisponível.
 
 O GitHub dá uma cota mensal gratuita de uso do Codespaces para contas pessoais. Pare o Codespace quando terminar (**Code > Codespaces > ... > Stop codespace**) para não gastar a cota à toa.
+
+## 14. Vitrine no GitHub Pages
+
+O GitHub Pages só publica arquivos estáticos, sem Node.js nem banco. Por isso a loja completa não roda nele. O workflow [`pages.yml`](.github/workflows/pages.yml) publica uma **vitrine**: a cada push no `main`, liga a loja num banco temporário, salva o catálogo em arquivos JSON e publica tudo em `https://<usuário>.github.io/<repositório>/`.
+
+- **Funciona:** layout completo, página inicial, banners, busca, filtros, ordenação, páginas de produto e páginas institucionais.
+- **Não funciona:** carrinho, cadastro, login, checkout e contato. Ao tentar, a vitrine avisa que isso exige a loja completa (Codespaces, seção 13, ou Render, seção 12).
+- Os produtos mostrados são os de demonstração do seed.
+
+Para ativar, uma única vez: no repositório, abra **Settings > Pages** e, em **Build and deployment > Source**, escolha **GitHub Actions**. Depois rode **Actions > Pages > Run workflow** (ou faça um push).
+
+Para testar localmente com a loja ligada: `node backend/scripts/build-pages.js --api http://localhost:3000 --out _site` (sem `--base`, os caminhos ficam na raiz).

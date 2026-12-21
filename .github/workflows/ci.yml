@@ -93,6 +93,11 @@ jobs:
           echo "produtos na API: $total"; [ "$total" -gt 0 ]
           curl -sI localhost:3000/ | grep -i '^strict-transport-security'
           grep -q 'config.pending' server.log && echo 'aviso de Mercado Pago/SMTP pendentes registrado'
+      - name: Gerar a vitrine do GitHub Pages
+        run: |
+          node backend/scripts/build-pages.js --api http://localhost:3000 --base /Modumax --out _site
+          test -f _site/index.html && test -f _site/data/catalog.json && ls _site/produto/*.html > /dev/null
+          ! grep -rqE "[\"'\`(]/(css|js|assets|produtos|produto)[/\"'\`?#)]" _site --include=*.html --include=*.js --include=*.css
       - name: Log do servidor
         if: always()
         run: cat server.log

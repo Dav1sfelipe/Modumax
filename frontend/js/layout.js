@@ -1,5 +1,5 @@
 // Cabeçalho, rodapé, carrinho lateral e sessão, comuns a todas as páginas da loja.
-import { $, $$, api, busy, digits, html, icon, img, money, mount, on, plural, toast } from './core.js';
+import { $, $$, api, busy, digits, html, icon, img, isStatic, money, mount, on, plural, toast } from './core.js';
 
 const NAV = [['/', 'Início'], ['/produtos', 'Produtos']];
 const NAV_END = [['/sobre', 'Sobre nós'], ['/contato', 'Contato']];
@@ -147,6 +147,7 @@ export async function start() {
     const [info, me, cart] = await Promise.all([api.get('/store'), api.get('/auth/me'), api.get('/cart')]);
     Object.assign(session, { store: info.store, categories: info.categories, user: me.user });
     renderHeader();
+    if (isStatic) $('header')?.insertAdjacentHTML('beforebegin', String(html`<p class="demo-note static-note">${icon('info')}Vitrine no GitHub Pages: navegue pelos produtos à vontade. Carrinho, conta e compras funcionam só na loja completa, com servidor.</p>`));
     renderFooter();
     buildDrawer();
     setCart(cart);

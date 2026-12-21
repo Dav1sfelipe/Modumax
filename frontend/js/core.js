@@ -16,10 +16,14 @@ export const mount = (target, content) => { target.innerHTML = render(content); 
 export const on = (root, type, sel, fn) => root.addEventListener(type, (ev) => { const el = ev.target.closest(sel); if (el && root.contains(el)) fn(el, ev); });
 
 // ───────────── API ─────────────
+/** Vitrine estática (GitHub Pages): sem servidor, a página traz esta meta e os dados vêm de arquivos JSON gerados no build. */
+const STATIC_BASE = document.querySelector('meta[name="modumax-static"]')?.content;
+export const isStatic = STATIC_BASE != null;
 export class ApiError extends Error {
   constructor(status, { code = 'NETWORK', message, ...rest } = {}) { super(message || 'Sem conexão com a loja. Verifique sua internet e tente de novo.'); Object.assign(this, { status, code, ...rest }); }
 }
 async function request(method, path, body) {
+  if (isStatic) return (await import('./static-api.js')).staticRequest(method, path, STATIC_BASE, ApiError);
   const form = body instanceof FormData;
   let res;
   try {

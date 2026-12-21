@@ -1,0 +1,71 @@
+# Vitrine estática no GitHub Pages: https://<usuário>.github.io/<repositório>/
+# O Pages não executa Node.js nem PostgreSQL. Este workflow liga a loja real num banco temporário,
+# salva o catálogo público em arquivos JSON (backend/scripts/build-pages.js) e publica o resultado.
+# Na vitrine dá para navegar e filtrar produtos; carrinho, conta e compras exigem a loja completa (README, seção 14).
+# Requisito único: Settings > Pages > Build and deployment > Source = "GitHub Actions".
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Gerar a vitrine
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres # banco descartável do runner
+          POSTGRES_DB: modumax
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NODE_ENV: production
+      PORT: 3000
+      APP_URL: https://pages-build.example
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/modumax
+      DATABASE_SSL: 'false'
+      SEED_DEMO_DATA: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Ligar a loja com os dados de demonstração
+        run: |
+          npm run start:prod > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:3000/api/health && exit 0; sleep 1; done
+          cat server.log; exit 1
+      - name: Gerar os arquivos estáticos
+        run: node backend/scripts/build-pages.js --api http://localhost:3000 --base "/${{ github.event.repository.name }}" --out _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Publicar no GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
