@@ -63,6 +63,8 @@ Todas ficam no `.env` da raiz, que o Git ignora. O `.env.example` explica cada u
 |---|---|
 | `NODE_ENV`, `PORT`, `APP_URL` | Ambiente, porta e endereço público da loja |
 | `CORS_ORIGINS`, `TRUST_PROXY` | Origens extras e número de proxies à frente do Node |
+| `UPLOADS_DIR` | Pasta das fotos enviadas pelo painel (padrão: `uploads/`) |
+| `SEED_DEMO_DATA` | Catálogo de demonstração na primeira inicialização em hospedagem (seção 12) |
 | `DATABASE_URL`, `DATABASE_SSL` | Conexão com o PostgreSQL |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Primeiro administrador |
 | `MP_PUBLIC_KEY`, `MP_ACCESS_TOKEN` | Credenciais do Mercado Pago |
@@ -70,7 +72,7 @@ Todas ficam no `.env` da raiz, que o Git ignora. O `.env.example` explica cada u
 | `MP_DEVICE_ID` | Libera o antifraude por dispositivo (seção 5) |
 | `SMTP_*`, `MAIL_FROM` | Envio do e-mail de recuperação de senha |
 
-Sem SMTP, em desenvolvimento, o link de recuperação aparece no terminal do servidor. Com `NODE_ENV=production`, o servidor se recusa a iniciar se faltar Mercado Pago, SMTP ou se `APP_URL` não for `https://`.
+Sem SMTP, em desenvolvimento, o link de recuperação aparece no terminal do servidor. Com `NODE_ENV=production`, o servidor se recusa a iniciar se `APP_URL` não for `https://`. Sem Mercado Pago ou SMTP ele inicia e registra um aviso: o checkout informa que o pagamento está indisponível (nada é simulado) e os e-mails não são enviados. No Render, `APP_URL` pode ficar vazio, porque o endereço `.onrender.com` é usado automaticamente.
 
 ## 5. Configurar o Mercado Pago
 
@@ -165,6 +167,40 @@ uploads/               imagens enviadas pelo painel
 - [ ] Preencher CNPJ, telefone, WhatsApp, e-mail, endereço e redes em **Configurações** e desligar o aviso de demonstração
 - [ ] Revisar a tabela de frete. Os valores iniciais são exemplos
 - [ ] Submeter a política de privacidade e os termos de uso a um advogado. Os textos são modelos
-- [ ] Backup do banco e da pasta `uploads/`
+- [ ] Backup do banco e da pasta `uploads/` (ou do disco apontado por `UPLOADS_DIR`)
 
 As fotos de demonstração são carregadas do Unsplash e precisam de internet. As licenças de fontes e ícones estão em `frontend/assets/LICENCAS.txt`.
+
+## 12. Publicar no Render
+
+O GitHub guarda o código, mas não executa Node.js nem PostgreSQL (o GitHub Pages só publica páginas estáticas). O arquivo [`render.yaml`](render.yaml) descreve a hospedagem no [Render](https://render.com): o site, o banco e a ligação entre eles.
+
+### Primeira publicação
+
+1. Crie uma conta no Render entrando com o GitHub e autorize o acesso ao repositório `Modumax`.
+2. No painel, clique em **New > Blueprint** e escolha o repositório. O Render lê o `render.yaml` e mostra o site `modumax` e o banco `modumax-db`.
+3. Preencha os valores pedidos:
+   - `ADMIN_EMAIL`: o e-mail que você usará no `/admin`;
+   - `ADMIN_PASSWORD`: uma senha nova, com pelo menos 10 caracteres (não reaproveite a do `.env` local);
+   - `MP_*` e `SMTP_*`: podem ficar vazios agora e ser preenchidos depois.
+4. Clique em **Apply**. A primeira publicação leva alguns minutos. Em **Logs**, a linha `server.started` indica que o site está no ar.
+5. Abra o endereço `https://modumax-xxxx.onrender.com` mostrado no topo da página do serviço. O painel fica em `/admin`.
+
+Na primeira inicialização, `npm run start:prod` cria as tabelas, grava as configurações e o frete iniciais, o catálogo de demonstração (`SEED_DEMO_DATA=true`) e o administrador. Nas seguintes, aplica só as migrations novas: produtos que você apagar não voltam, e uma senha trocada no painel não é redefinida.
+
+### Depois de publicado
+
+- **Atualizações:** cada `git push` no branch `main` publica uma nova versão automaticamente.
+- **Mercado Pago:** em **Environment**, preencha `MP_PUBLIC_KEY`, `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` e salve. O Render reinicia o site. Cadastre o webhook (seção 6) com `https://SEU-ENDERECO/api/webhooks/mercadopago`.
+- **E-mail:** preencha `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` e ajuste `MAIL_FROM`.
+- **Domínio próprio:** em **Settings > Custom Domains**, adicione o domínio e siga as instruções de DNS. Depois crie `APP_URL=https://seudominio.com.br` em **Environment** e troque a URL do webhook no Mercado Pago.
+
+### Limites do plano gratuito
+
+O `render.yaml` usa os planos gratuitos para você testar sem custo. Para vender de verdade, mude para planos pagos no painel ou no próprio arquivo:
+
+- o site gratuito "dorme" após 15 minutos sem visitas, e a próxima visita demora para abrir;
+- o banco gratuito expira 30 dias após a criação e é apagado se não for promovido a um plano pago;
+- não há disco permanente: as fotos enviadas pelo painel somem a cada nova publicação. Em um plano pago, descomente o bloco `disk` no `render.yaml` e crie `UPLOADS_DIR=/var/data/uploads`.
+
+Preços e limites mudam com frequência. Confira em [render.com/pricing](https://render.com/pricing) antes de escolher.

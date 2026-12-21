@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node backend/server.js",
+    "start:prod": "node backend/scripts/prepare.js && node backend/server.js",
     "dev": "node --watch-path=backend backend/server.js",
     "setup": "node backend/scripts/setup.js",
     "db:local": "node backend/scripts/local-db.js start",

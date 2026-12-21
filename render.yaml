@@ -1,0 +1,73 @@
+# Publicação no Render (https://render.com) com um clique: Dashboard > New > Blueprint > escolha este repositório.
+# Cria o site (Node.js) e o banco PostgreSQL na mesma região e liga um ao outro.
+# Os valores marcados com "sync: false" são pedidos pelo Render na criação e nunca ficam neste arquivo.
+# Passo a passo completo: README.md, seção 12.
+
+databases:
+  - name: modumax-db
+    databaseName: modumax
+    user: modumax
+    plan: free            # o banco gratuito do Render expira em 30 dias; para vender, use um plano pago (ex.: basic-256mb)
+    region: virginia
+    postgresMajorVersion: "16"
+    ipAllowList: []       # sem acesso externo: só o site, pela rede interna do Render
+
+services:
+  - type: web
+    name: modumax
+    runtime: node
+    plan: free            # o plano gratuito "dorme" após 15 min sem visitas; para vender, use um pago (ex.: starter)
+    region: virginia
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    autoDeploy: true      # cada "git push" no branch main publica uma nova versão
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: modumax-db
+          property: connectionString
+      - key: DATABASE_SSL
+        value: "false"    # a conexão interna do Render não usa TLS
+      # Endereço público: sem APP_URL, o site usa o endereço .onrender.com que o Render fornece.
+      # Ao ligar um domínio próprio, crie APP_URL=https://seudominio.com.br no painel.
+      - key: SEED_DEMO_DATA
+        value: "true"     # só vale na primeira inicialização: produtos de demonstração para ver a loja funcionando
+      - key: ADMIN_NAME
+        value: Proprietário Modumax
+      - key: ADMIN_EMAIL
+        sync: false       # seu e-mail de acesso ao /admin
+      - key: ADMIN_PASSWORD
+        sync: false       # mínimo de 10 caracteres; troque depois em Configurações > Minha senha
+      # Mercado Pago e e-mail podem ficar vazios no início: a loja abre e o checkout mostra que o pagamento está indisponível.
+      - key: MP_PUBLIC_KEY
+        sync: false
+      - key: MP_ACCESS_TOKEN
+        sync: false
+      - key: MP_WEBHOOK_SECRET
+        sync: false
+      - key: MP_DEVICE_ID
+        value: "false"
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        value: Modumax <nao-responda@modumax.local>
+    # Fotos enviadas pelo painel: no plano gratuito o disco é apagado a cada publicação.
+    # Em um plano pago, descomente as linhas abaixo para guardá-las num disco permanente.
+    # disk:
+    #   name: uploads
+    #   mountPath: /var/data/uploads
+    #   sizeGB: 1
+    # e adicione em envVars:  - key: UPLOADS_DIR / value: /var/data/uploads

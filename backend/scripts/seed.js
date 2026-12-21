@@ -56,11 +56,14 @@ const SETTINGS = {
   address: 'Av. Exemplo, 123, São Paulo/SP', hours: 'Segunda a sexta, das 9h às 18h', instagram: '', facebook: '', youtube: '', tiktok: '', demo_mode: 'true',
 };
 
-export async function seed() {
+/** catalog: false grava só configurações e frete (sem produtos, banners, cupom nem aviso de demonstração). */
+export async function seed({ catalog = true } = {}) {
   // Configurações e frete são idempotentes; o catálogo só entra em um banco sem produtos.
-  for (const [k, v] of Object.entries(SETTINGS)) await query('INSERT INTO store_settings (key, value) VALUES ($1,$2) ON CONFLICT DO NOTHING', [k, v]);
+  const settings = catalog ? SETTINGS : { ...SETTINGS, demo_mode: 'false' };
+  for (const [k, v] of Object.entries(settings)) await query('INSERT INTO store_settings (key, value) VALUES ($1,$2) ON CONFLICT DO NOTHING', [k, v]);
   for (const [states, base, kg, days] of REGIONS) for (const uf of states) await query('INSERT INTO shipping_rates (state, base_cents, per_kg_cents, days) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [uf, base, kg, days]);
   if ((await many('SELECT state FROM shipping_rates')).length !== STATES.length) throw new Error('Tabela de frete incompleta.');
+  if (!catalog) return '✔ configurações e frete iniciais gravados (sem catálogo de demonstração)';
   if (await one('SELECT 1 FROM products LIMIT 1')) return '✔ catálogo já existente, nada foi alterado';
 
   await transaction(async (db) => {

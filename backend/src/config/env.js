@@ -13,12 +13,13 @@ export const env = {
   isProd,
   isTest,
   port: Number(e.PORT || 3000),
-  appUrl: (e.APP_URL || `http://localhost:${e.PORT || 3000}`).replace(/\/+$/, ''),
+  // No Render, RENDER_EXTERNAL_URL traz o endereço público quando APP_URL não é informado.
+  appUrl: (e.APP_URL || e.RENDER_EXTERNAL_URL || `http://localhost:${e.PORT || 3000}`).replace(/\/+$/, ''),
   corsOrigins: (e.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
   trustProxy: Number(e.TRUST_PROXY || 0),
   databaseUrl: e.DATABASE_URL,
   databaseSsl: e.DATABASE_SSL === 'true',
-  uploadsDir: path.join(ROOT, 'uploads'),
+  uploadsDir: e.UPLOADS_DIR ? path.resolve(e.UPLOADS_DIR) : path.join(ROOT, 'uploads'),
   logsDir: path.join(ROOT, 'logs'),
   mp: {
     publicKey: e.MP_PUBLIC_KEY || '',
@@ -37,13 +38,17 @@ export const env = {
   },
 };
 
+/** Erros impedem a inicialização. Avisos (pagamento ou e-mail ainda não configurados) são devolvidos para registro. */
 export function assertEnv() {
   const missing = [];
+  const warnings = [];
   if (!env.databaseUrl) missing.push('DATABASE_URL');
   if (isProd) {
     if (!env.appUrl.startsWith('https://')) missing.push('APP_URL (precisa ser https:// em produção)');
-    const required = { MP_PUBLIC_KEY: env.mp.publicKey, MP_ACCESS_TOKEN: env.mp.accessToken, MP_WEBHOOK_SECRET: env.mp.webhookSecret, SMTP_HOST: env.smtp.host };
-    for (const [key, value] of Object.entries(required)) if (!value) missing.push(key);
+    // Sem estas chaves a loja abre, mas o checkout fica indisponível (nunca simula pagamentos) e os e-mails não saem.
+    const optional = { MP_PUBLIC_KEY: env.mp.publicKey, MP_ACCESS_TOKEN: env.mp.accessToken, MP_WEBHOOK_SECRET: env.mp.webhookSecret, SMTP_HOST: env.smtp.host };
+    for (const [key, value] of Object.entries(optional)) if (!value) warnings.push(key);
   }
   if (missing.length) throw new Error(`Configuração ausente ou inválida no .env: ${missing.join(', ')}. Veja .env.example.`);
+  return warnings;
 }

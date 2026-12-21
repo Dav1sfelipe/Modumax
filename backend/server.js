@@ -7,7 +7,8 @@ import { maintenance } from './src/services/payments.js';
 import { logger } from './src/utils/logger.js';
 
 try {
-  assertEnv();
+  const pending = assertEnv();
+  if (pending.length) logger.warn('config.pending', { missing: pending.join(', '), effect: 'checkout e/ou e-mails desativados até configurar' });
   await migrate((m) => logger.info('migration', { m }));
 } catch (err) {
   console.error(`\nNão foi possível iniciar: ${err.message || err.code}\nConfira o .env e se o PostgreSQL está em execução (npm run db:local).\n`);
