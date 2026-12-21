@@ -1,0 +1,98 @@
+# Integração contínua: a cada push ou pull request, instala o projeto, roda os testes automatizados
+# e liga a loja em modo produção contra um PostgreSQL real, como acontecerá na hospedagem.
+# Também pode ser executado à mão em: Actions > CI > Run workflow.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: Testes automatizados
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres # banco descartável do próprio runner, apagado ao fim da execução
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Sintaxe do frontend
+        run: find frontend/js -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Testes (pagamentos, loja e painel)
+        run: npm test
+
+  loja:
+    name: Loja em modo produção
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: modumax
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Mesmo cenário da primeira publicação no Render: sem chaves do Mercado Pago nem SMTP.
+      NODE_ENV: production
+      PORT: 3000
+      APP_URL: https://modumax-ci.example
+      TRUST_PROXY: 1
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/modumax
+      DATABASE_SSL: 'false'
+      SEED_DEMO_DATA: 'true'
+      ADMIN_EMAIL: ci@modumax.example
+      ADMIN_PASSWORD: senha-descartavel-ci # usada só neste banco temporário
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Iniciar a loja (npm run start:prod)
+        run: |
+          npm run start:prod > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:3000/api/health && exit 0; sleep 1; done
+          cat server.log; exit 1
+      - name: Conferir páginas e API
+        run: |
+          set -e
+          check() { code=$(curl -s -o /dev/null -w '%{http_code}' "localhost:3000$1"); echo "$1 -> $code"; [ "$code" = "$2" ]; }
+          check / 200
+          check /produtos 200
+          check /carrinho 200
+          check /checkout 200
+          check /admin/ 200
+          check /pagina-inexistente 404
+          total=$(curl -sf 'localhost:3000/api/products' | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log((j.items||j.products||j).length)})")
+          echo "produtos na API: $total"; [ "$total" -gt 0 ]
+          curl -sI localhost:3000/ | grep -i '^strict-transport-security'
+          grep -q 'config.pending' server.log && echo 'aviso de Mercado Pago/SMTP pendentes registrado'
+      - name: Log do servidor
+        if: always()
+        run: cat server.log
