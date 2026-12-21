@@ -204,3 +204,16 @@ O `render.yaml` usa os planos gratuitos para você testar sem custo. Para vender
 - não há disco permanente: as fotos enviadas pelo painel somem a cada nova publicação. Em um plano pago, descomente o bloco `disk` no `render.yaml` e crie `UPLOADS_DIR=/var/data/uploads`.
 
 Preços e limites mudam com frequência. Confira em [render.com/pricing](https://render.com/pricing) antes de escolher.
+
+## 13. Ver a loja completa pelo GitHub (Codespaces)
+
+O GitHub Codespaces cria um computador temporário na nuvem, com Node.js e PostgreSQL, e abre a loja no seu navegador. Serve para ver e testar o site inteiro (loja, carrinho, conta e painel) sem instalar nada. Não é uma hospedagem: o endereço é privado, ligado à sua conta do GitHub, e a máquina desliga após um período sem uso. Para clientes, publique no Render (seção 12).
+
+1. No repositório, clique em **Code > Codespaces > Create codespace on main**.
+2. Aguarde alguns minutos na primeira vez. A pasta [`.devcontainer`](.devcontainer) instala as dependências, cria o banco e grava os produtos de demonstração.
+3. A loja liga sozinha no terminal. Abra a aba **PORTS** e clique no ícone de globo da porta **3000 (Loja Modumax)**.
+4. O painel fica no mesmo endereço com `/admin` no final. Para ver o e-mail e a senha do administrador, rode no terminal do Codespace: `grep '^ADMIN_' .env`.
+
+Para voltar depois, abra **Code > Codespaces** e escolha o Codespace existente: os dados continuam lá. Se a loja não estiver ligada, rode `npm start` no terminal. Sem chaves do Mercado Pago, o checkout mostra que o pagamento está indisponível.
+
+O GitHub dá uma cota mensal gratuita de uso do Codespaces para contas pessoais. Pare o Codespace quando terminar (**Code > Codespaces > ... > Stop codespace**) para não gastar a cota à toa.

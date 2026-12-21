@@ -1,0 +1,20 @@
+// GitHub Codespaces: abre a loja completa (Node.js + PostgreSQL) no navegador.
+// No GitHub: Code > Codespaces > Create codespace on main. Passo a passo: README.md, seção 13.
+{
+  "name": "Modumax",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Loja Modumax", "onAutoForward": "openBrowser" }
+  },
+  // Uma vez, ao criar: instala dependências, gera o .env e prepara o banco com os dados de demonstração.
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  // A cada abertura: liga a loja no terminal (Ctrl+C para parar, "npm start" para ligar de novo).
+  "postAttachCommand": "npm start",
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] },
+    "vscode": { "extensions": ["ms-ossdata.vscode-pgsql"] }
+  }
+}
