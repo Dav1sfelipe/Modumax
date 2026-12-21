@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "modumax", "runtimeExecutable": "node", "runtimeArgs": ["backend/server.js"], "port": 3000 }
+  ]
+}

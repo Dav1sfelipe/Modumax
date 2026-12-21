@@ -1,0 +1,37 @@
+{
+  "name": "modumax",
+  "version": "1.0.0",
+  "private": true,
+  "description": "E-commerce de móveis Modumax: loja, painel administrativo e pagamentos via Mercado Pago",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch-path=backend backend/server.js",
+    "setup": "node backend/scripts/setup.js",
+    "db:local": "node backend/scripts/local-db.js start",
+    "db:local:stop": "node backend/scripts/local-db.js stop",
+    "db:create": "node backend/scripts/create-db.js",
+    "db:migrate": "node backend/scripts/migrate.js",
+    "db:seed": "node backend/scripts/seed.js",
+    "db:schema": "node backend/scripts/dump-schema.js",
+    "admin:create": "node backend/scripts/create-admin.js",
+    "test": "node --test backend/tests/payments.test.js backend/tests/store.test.js backend/tests/admin.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
+    "cookie": "^1.1.1",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^8.3.1",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.10",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  }
+}
