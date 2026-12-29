@@ -46,7 +46,7 @@ const BANNERS = [
 ];
 
 const SETTINGS = {
-  company_name: 'Modumax Móveis', cnpj: '', phone: '(11) 98765-4321', whatsapp: '', email: 'contato@modumax.com.br',
+  company_name: 'Modumax Móveis', cnpj: '', phone: '(11) 98765-4321', whatsapp: '5511949415229', email: 'contato@modumax.com.br',
   address: 'Av. Exemplo, 123, São Paulo/SP', hours: 'Segunda a sexta, das 9h às 18h', instagram: '', facebook: '', youtube: '', tiktok: '', demo_mode: 'true',
 };
 

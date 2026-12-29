@@ -60,7 +60,7 @@ function renderFooter() {
   const social = ['instagram', 'facebook', 'youtube', 'tiktok'].filter((k) => s[k]);
   const label = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', tiktok: 'TikTok' };
   mount($('#site-footer'), html`
-    ${s.demo_mode === 'true' && html`<p class="demo-note">${icon('info')}Loja em demonstração: produtos e contatos são dados de teste.</p>`}
+    ${s.demo_mode === 'true' && html`<p class="demo-note">${icon('info')}Loja em demonstração: produtos, telefone, e-mail e endereço são de exemplo.</p>`}
     <div class="container footer-grid">
       <div>${logo()}<p class="footer-about">Sofás, camas, mesas e armários com medidas completas. Monte sua lista e converse com a loja pelo WhatsApp.</p><p>${s.company_name}${s.cnpj && html`<br>CNPJ ${s.cnpj}`}</p></div>
       <nav aria-label="Links rápidos"><h2>Links rápidos</h2>${[...NAV, ...NAV_END, ...(isStatic ? [] : [['/conta', 'Minha conta']])].map(([h, l]) => html`<a href="${h}">${l}</a>`)}</nav>
