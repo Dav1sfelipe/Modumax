@@ -21,7 +21,7 @@ function render(p) {
     <nav class="breadcrumb" aria-label="Você está em"><a href="/">Início</a><a href="/produtos?category=${p.category_slug}">${p.category_name}</a><span aria-current="page">${p.name}</span></nav>
     <div class="product">
       <div class="gallery"><div class="gallery-main"><img src="${img(images[0].url, 1200, 1000)}" alt="${images[0].alt}" width="1200" height="1000" fetchpriority="high">${p.discount_percent > 0 && html`<span class="badge">-${p.discount_percent}%</span>`}</div>
-        ${images.length > 1 && html`<div class="thumbs">${images.map((im, i) => html`<button type="button" data-img="${i}" aria-label="Ver foto ${i + 1}" aria-current="${i === 0}"><img src="${img(im.url, 200, 170)}" alt="" width="100" height="85"></button>`)}</div>`}</div>
+        ${images.length > 1 && html`<div class="thumbs">${images.map((im, i) => html`<button type="button" data-img="${i}" aria-label="Ver imagem ${i + 1}" aria-current="${i === 0}"><img src="${img(im.url, 200, 170)}" alt="" width="100" height="85"></button>`)}</div>`}</div>
       <div class="product-info">
         <h1>${p.name}</h1><p class="lead">${p.short_description}</p>
         <div id="price" aria-live="polite"></div>

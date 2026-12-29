@@ -434,6 +434,26 @@ LEFT JOIN LATERAL (
 LEFT JOIN LATERAL (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) img ON true
 LEFT JOIN LATERAL (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id OFFSET 1 LIMIT 1) img2 ON true;
 
+-- ═════ 003_demo_illustrations.sql ═════
+-- Troca as fotos de demonstração (Unsplash) pelas ilustrações da própria loja.
+-- Só mexe nos itens criados pelo seed: imagens e banners cadastrados pela equipe ficam como estão.
+UPDATE product_images i
+SET url = '/assets/images/ilustracoes/' || lower(p.sku) || CASE WHEN i.sort_order = 0 THEN '' ELSE '-detalhe' END || '.svg',
+    alt = p.name || CASE WHEN i.sort_order = 0 THEN ': ilustração' ELSE ': detalhe da ilustração' END
+FROM products p
+WHERE p.id = i.product_id AND p.is_demo AND p.sku ~ '^DEMO-0(0[1-9]|1[0-9]|2[0-3])$'
+  AND i.url LIKE 'https://images.unsplash.com/%';
+
+UPDATE order_items o
+SET image_url = '/assets/images/ilustracoes/' || lower(p.sku) || '.svg'
+FROM products p
+WHERE p.id = o.product_id AND p.is_demo AND p.sku ~ '^DEMO-0(0[1-9]|1[0-9]|2[0-3])$'
+  AND o.image_url LIKE 'https://images.unsplash.com/%';
+
+UPDATE banners SET image_url = '/assets/images/ilustracoes/banner-sala.svg' WHERE image_url LIKE 'https://images.unsplash.com/photo-1631679706909-1844bbd07221%';
+UPDATE banners SET image_url = '/assets/images/ilustracoes/banner-sofas.svg' WHERE image_url LIKE 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6%';
+UPDATE banners SET image_url = '/assets/images/ilustracoes/banner-cozinha.svg' WHERE image_url LIKE 'https://images.unsplash.com/photo-1600585152220-90363fe7e115%';
+
 CREATE TABLE schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());
-INSERT INTO schema_migrations (name) VALUES ('001_initial_schema.sql'), ('002_catalog_views.sql');
+INSERT INTO schema_migrations (name) VALUES ('001_initial_schema.sql'), ('002_catalog_views.sql'), ('003_demo_illustrations.sql');
 COMMIT;

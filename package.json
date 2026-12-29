@@ -18,6 +18,7 @@
     "db:migrate": "node backend/scripts/migrate.js",
     "db:seed": "node backend/scripts/seed.js",
     "db:schema": "node backend/scripts/dump-schema.js",
+    "illustrations": "node backend/scripts/illustrations.js",
     "admin:create": "node backend/scripts/create-admin.js",
     "test": "node --test backend/tests/payments.test.js backend/tests/store.test.js backend/tests/admin.test.js"
   },

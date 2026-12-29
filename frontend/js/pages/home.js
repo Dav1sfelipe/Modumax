@@ -22,7 +22,7 @@ mount(main, html`
     <nav class="categories" aria-label="Categorias">${session.categories.map((c) => html`<a href="/produtos?category=${c.slug}">${icon(c.icon)}<span>${c.name}</span></a>`)}</nav></section>
   ${shelf('Ofertas imperdíveis', data.offers, '/produtos?promo=1', 'Ver todas as ofertas')}
   ${pick && html`<section class="container section editorial">
-    <img src="https://images.unsplash.com/photo-1615529182904-14819c35db37?auto=format&fit=crop&q=75&w=1500&h=1000" alt="Sala com sofá em tons claros, mesas redondas e luminárias de fibra" width="1500" height="1000" loading="lazy">
+    <img src="/assets/images/ilustracoes/sala-estar.svg" alt="Ilustração de uma sala com sofá cinza, mesa redonda, planta e luminária pendente" width="1500" height="1000" loading="lazy">
     <div class="editorial-text"><h2>Peças que conversam entre si</h2><p>Madeira, linho e tons de terra. Comece por um móvel e deixe a casa se completar aos poucos.</p><a class="btn btn-outline" href="/sobre">Conheça a Modumax</a></div>
     <a class="editorial-pick" href="/produto/${pick.slug}"><img src="${img(pick.image_url, 360, 320)}" alt="" width="360" height="320" loading="lazy"><span><strong>${pick.name}</strong><span class="tnum">${money(pick.effective_price_cents)}</span></span></a></section>`}
   ${shelf('Mais vendidos', data.best_sellers, '/produtos?best=1', 'Ver mais vendidos')}

@@ -169,7 +169,7 @@ uploads/               imagens enviadas pelo painel
 - [ ] Submeter a política de privacidade e os termos de uso a um advogado. Os textos são modelos
 - [ ] Backup do banco e da pasta `uploads/` (ou do disco apontado por `UPLOADS_DIR`)
 
-As fotos de demonstração são carregadas do Unsplash e precisam de internet. As licenças de fontes e ícones estão em `frontend/assets/LICENCAS.txt`.
+As imagens de demonstração são ilustrações próprias, em `frontend/assets/images/ilustracoes`, geradas por `npm run illustrations`. Para usar fotos reais, envie-as em **Produtos** e **Banners** no painel. As licenças de fontes e ícones estão em `frontend/assets/LICENCAS.txt`.
 
 ## 12. Publicar no Render
 

@@ -14,7 +14,7 @@ if (session.user && page !== 'redefinir-senha') location.replace(back);
 else ({ entrar: login, cadastro: register, 'recuperar-senha': forgot, 'redefinir-senha': reset })[page]();
 
 function frame(title, lead, form) {
-  mount(main, html`<div class="auth"><div class="auth-art"><img src="https://images.unsplash.com/photo-1631679706909-1844bbd07221?auto=format&fit=crop&q=75&w=1100&h=1300" alt="" width="1100" height="1300"></div><section class="auth-box"><h1>${title}</h1>${lead && html`<p class="muted">${lead}</p>`}${form}</section></div>`);
+  mount(main, html`<div class="auth"><div class="auth-art"><img src="/assets/images/ilustracoes/entrada.svg" alt="" width="1100" height="1300"></div><section class="auth-box"><h1>${title}</h1>${lead && html`<p class="muted">${lead}</p>`}${form}</section></div>`);
   return $('form', main);
 }
 
