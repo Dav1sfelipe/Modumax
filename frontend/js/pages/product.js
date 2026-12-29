@@ -1,6 +1,7 @@
 import { $, $$, api, busy, date, html, icon, img, money, mount, on, plural } from '../core.js';
 import { addToCart, pageError, qtyControl, start } from '../layout.js';
 import { productCard } from '../components/product-card.js';
+import { productLabel, SHOW_NAMES, SHOW_PRICES } from '../display.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').at(-1));
 await start();
@@ -9,22 +10,22 @@ try {
 } catch (err) { pageError(err); }
 
 function render(p) {
-  document.title = `${p.name} | Modumax`;
+  document.title = `${productLabel(p)} | Modumax`;
   $('meta[name=description]').content = p.short_description;
   let variant = p.variants.find((v) => v.available > 0) ?? p.variants[0] ?? null;
   let qty = 1;
   const available = () => (variant ? variant.available : p.available);
-  const images = p.images.length ? p.images : [{ url: null, alt: p.name }];
+  const images = (p.images.length ? p.images : [{ url: null }]).map((im) => (SHOW_NAMES && im.alt ? im : { ...im, alt: productLabel(p) }));
   const dims = [['Largura', p.width_cm], ['Altura', p.height_cm], ['Profundidade', p.depth_cm]].filter(([, v]) => v);
 
   mount($('main'), html`<div class="container section">
-    <nav class="breadcrumb" aria-label="Você está em"><a href="/">Início</a><a href="/produtos?category=${p.category_slug}">${p.category_name}</a><span aria-current="page">${p.name}</span></nav>
+    <nav class="breadcrumb" aria-label="Você está em"><a href="/">Início</a><a href="/produtos?category=${p.category_slug}">${p.category_name}</a>${SHOW_NAMES && html`<span aria-current="page">${p.name}</span>`}</nav>
     <div class="product">
       <div class="gallery"><div class="gallery-main"><img src="${img(images[0].url, 1200, 1000)}" alt="${images[0].alt}" width="1200" height="1000" fetchpriority="high">${p.discount_percent > 0 && html`<span class="badge">-${p.discount_percent}%</span>`}</div>
         ${images.length > 1 && html`<div class="thumbs">${images.map((im, i) => html`<button type="button" data-img="${i}" aria-label="Ver imagem ${i + 1}" aria-current="${i === 0}"><img src="${img(im.url, 200, 170)}" alt="" width="100" height="85"></button>`)}</div>`}</div>
       <div class="product-info">
-        <h1>${p.name}</h1><p class="lead">${p.short_description}</p>
-        <div id="price" aria-live="polite"></div>
+        <h1>${productLabel(p)}</h1>${SHOW_NAMES && html`<p class="lead">${p.short_description}</p>`}
+        ${SHOW_PRICES && html`<div id="price" aria-live="polite"></div>`}
         ${variant && html`<fieldset class="colors"><legend>Cor: <strong id="color-name"></strong></legend>${p.variants.map((v) => html`<label title="${v.name}"><input type="radio" name="variant" value="${v.id}" ${v === variant && html`checked`}><span class="swatch" data-color="${v.color_hex ?? '#E9DDD0'}"></span><span class="sr-only">${v.name}${v.available === 0 && ' (esgotado)'}</span></label>`)}</fieldset>`}
         <p id="stock" class="stock" role="status"></p>
         <div class="buy"><div id="qty"></div><button class="btn btn-outline" type="button" id="add">${icon('shopping-cart')} Adicionar ao carrinho</button><button class="btn btn-primary" type="button" id="buy">Comprar agora</button></div>
@@ -41,7 +42,7 @@ function render(p) {
     const n = available();
     const extra = variant?.price_delta_cents ?? 0;
     qty = Math.max(1, Math.min(qty, n));
-    mount($('#price'), html`<p class="price big tnum">${p.promo_price_cents && html`<s>${money(p.price_cents + extra)}</s>`}<strong>${money(p.effective_price_cents + extra)}</strong></p>
+    if (SHOW_PRICES) mount($('#price'), html`<p class="price big tnum">${p.promo_price_cents && html`<s>${money(p.price_cents + extra)}</s>`}<strong>${money(p.effective_price_cents + extra)}</strong></p>
       ${p.promo_price_cents && html`<p class="saving">Você economiza ${money(p.price_cents - p.promo_price_cents)}${p.promo_ends_at && `, oferta até ${date(p.promo_ends_at)}`}</p>`}`);
     if (variant) $('#color-name').textContent = variant.name;
     const s = $('#stock');

@@ -1,14 +1,17 @@
 import { $, api, html, icon, masks, mount, on, plural, toCents } from '../core.js';
 import { session, start } from '../layout.js';
 import { cardSkeletons, productCard } from '../components/product-card.js';
+import { SHOW_PRICES } from '../display.js';
 
-const SORT = [['relevance', 'Relevância'], ['price_asc', 'Menor preço'], ['price_desc', 'Maior preço'], ['newest', 'Mais recentes'], ['best_sellers', 'Mais vendidos'], ['discount', 'Maior desconto']];
+const SORT = [['relevance', 'Relevância'], ['price_asc', 'Menor preço'], ['price_desc', 'Maior preço'], ['newest', 'Mais recentes'], ['best_sellers', 'Mais vendidos'], ['discount', 'Maior desconto']].filter(([k]) => SHOW_PRICES || !k.startsWith('price_'));
 const FLAGS = [['in_stock', 'Disponíveis em estoque'], ['promo', 'Em promoção'], ['best', 'Mais vendidos'], ['launch', 'Lançamentos']];
-const KEYS = ['q', 'category', 'min', 'max', ...FLAGS.map(([k]) => k), 'sort', 'page'];
+const RANGE = SHOW_PRICES ? ['min', 'max'] : [];
+const KEYS = ['q', 'category', ...RANGE, ...FLAGS.map(([k]) => k), 'sort', 'page'];
 const read = () => Object.fromEntries(KEYS.map((k) => [k, new URLSearchParams(location.search).get(k) ?? '']));
 
 await start();
 let state = read();
+if (!SORT.some(([k]) => k === state.sort)) state.sort = '';
 const main = $('main');
 mount(main, html`<div class="container section catalog">
   <div class="catalog-head"><div><h1></h1><p class="muted" role="status" id="count"></p></div>
@@ -17,7 +20,7 @@ mount(main, html`<div class="container section catalog">
   <aside class="filters" aria-label="Filtros"><form id="filters">
     <div class="filters-head"><h2>Filtros</h2><button class="icon-btn" type="button" data-close-filters aria-label="Fechar filtros">${icon('x')}</button></div>
     <fieldset><legend>Categoria</legend>${[{ slug: '', name: 'Todas' }, ...session.categories].map((c) => html`<label class="check"><input type="radio" name="category" value="${c.slug}"><span>${c.name}${c.slug && html` <span class="muted">(${c.product_count})</span>`}</span></label>`)}</fieldset>
-    <fieldset><legend>Faixa de preço</legend><div class="price-range"><label><span>De</span><input name="min" inputmode="numeric" data-mask="money" placeholder="0,00"></label><label><span>Até</span><input name="max" inputmode="numeric" data-mask="money" placeholder="0,00"></label></div></fieldset>
+    ${SHOW_PRICES && html`<fieldset><legend>Faixa de preço</legend><div class="price-range"><label><span>De</span><input name="min" inputmode="numeric" data-mask="money" placeholder="0,00"></label><label><span>Até</span><input name="max" inputmode="numeric" data-mask="money" placeholder="0,00"></label></div></fieldset>`}
     <fieldset><legend>Mostrar</legend>${FLAGS.map(([k, l]) => html`<label class="check"><input type="checkbox" name="${k}" value="1"><span>${l}</span></label>`)}</fieldset>
     <button class="btn btn-soft btn-block" type="button" id="clear">Limpar filtros</button>
     <button class="btn btn-primary btn-block apply" type="button" data-close-filters>Ver resultados</button></form></aside>
@@ -30,8 +33,8 @@ let ticket = 0;
 function syncForm() {
   for (const [k] of FLAGS) form.elements[k].checked = state[k] === '1';
   form.elements.category.value = state.category;
-  for (const k of ['min', 'max']) form.elements[k].value = state[k] ? masks.money(state[k]) : '';
-  $('#sort').value = state.sort || 'relevance';
+  for (const k of RANGE) form.elements[k].value = state[k] ? masks.money(state[k]) : '';
+  $('#sort').value = SORT.some(([k]) => k === state.sort) ? state.sort : 'relevance';
 }
 
 async function load() {

@@ -169,7 +169,9 @@ uploads/               imagens enviadas pelo painel
 - [ ] Submeter a política de privacidade e os termos de uso a um advogado. Os textos são modelos
 - [ ] Backup do banco e da pasta `uploads/` (ou do disco apontado por `UPLOADS_DIR`)
 
-As imagens de demonstração são ilustrações próprias, em `frontend/assets/images/ilustracoes`, geradas por `npm run illustrations`. Para usar fotos reais, envie-as em **Produtos** e **Banners** no painel. As licenças de fontes e ícones estão em `frontend/assets/LICENCAS.txt`.
+As imagens de demonstração são ilustrações próprias, em `frontend/assets/images/ilustracoes`, geradas por `npm run illustrations`. Para usar fotos reais, envie-as em **Produtos** e **Banners** no painel.
+
+Os nomes e os preços estão ocultos nas páginas de produtos. Para voltar a mostrá-los, mude `SHOW_NAMES` e `SHOW_PRICES` para `true` em `frontend/js/display.js`. Carrinho, checkout e pedidos sempre mostram o item e o valor. As licenças de fontes e ícones estão em `frontend/assets/LICENCAS.txt`.
 
 ## 12. Publicar no Render
 

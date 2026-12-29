@@ -58,7 +58,7 @@ function renderFooter() {
   const social = ['instagram', 'facebook', 'youtube', 'tiktok'].filter((k) => s[k]);
   const label = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', tiktok: 'TikTok' };
   mount($('#site-footer'), html`
-    ${s.demo_mode === 'true' && html`<p class="demo-note">${icon('info')}Loja em demonstração: produtos, preços e contatos são dados de teste.</p>`}
+    ${s.demo_mode === 'true' && html`<p class="demo-note">${icon('info')}Loja em demonstração: produtos e contatos são dados de teste.</p>`}
     <div class="container footer-grid">
       <div>${logo()}<p>${s.company_name}${s.cnpj && html`<br>CNPJ ${s.cnpj}`}</p></div>
       <nav aria-label="Links rápidos"><h2>Links rápidos</h2>${[...NAV, ...NAV_END, ['/conta', 'Minha conta']].map(([h, l]) => html`<a href="${h}">${l}</a>`)}</nav>
