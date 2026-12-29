@@ -39,11 +39,13 @@ export function startLocalDb(url = env.databaseUrl) {
     }
   }
   const ctl = path.join(bin, `pg_ctl${ext}`);
-  if (spawnSync(ctl, ['-D', DATA, 'status']).status === 0) return 'já estava em execução';
+  const running = spawnSync(ctl, ['-D', DATA, 'status']).status === 0;
   // detached + ignore: o servidor continua vivo depois que este script termina.
-  spawn(ctl, ['-D', DATA, '-l', path.join(DATA, 'server.log'), '-o', `-p ${port || 5432} -c listen_addresses=127.0.0.1`, 'start'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-  for (let i = 0; i < 60; i++) {
-    if (spawnSync(path.join(bin, `pg_isready${ext}`), ['-h', '127.0.0.1', '-p', port || '5432']).status === 0) return 'iniciado';
+  if (!running) spawn(ctl, ['-D', DATA, '-l', path.join(DATA, 'server.log'), '-o', `-p ${port || 5432} -c listen_addresses=127.0.0.1`, 'start'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  // Depois de um desligamento brusco, a recuperação pode passar de 30 segundos.
+  for (let i = 0; i < 360; i++) {
+    if (spawnSync(path.join(bin, `pg_isready${ext}`), ['-h', '127.0.0.1', '-p', port || '5432']).status === 0) return running ? 'já estava em execução' : 'iniciado';
+    if (i === 20) console.log('Aguardando o PostgreSQL ficar pronto...');
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
   }
   throw new Error('O PostgreSQL local não respondeu. Veja .localdb/server.log');
