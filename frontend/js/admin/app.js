@@ -1,6 +1,6 @@
 // Painel administrativo: login, navegação e rotas (#/secao/id).
 import { $, alertBox, api, ApiError, busy, field, handleForm, html, icon, mount } from '../core.js';
-import * as sales from './sales.js';
+import * as people from './people.js';
 import * as catalog from './catalog.js';
 import * as manage from './manage.js';
 
@@ -9,16 +9,16 @@ const LEVEL = { viewer: 1, manager: 2, owner: 3 };
 export const ctx = { admin: null, can: (role) => LEVEL[ctx.admin?.role] >= LEVEL[role] };
 
 const NAV = [
-  ['inicio', 'Visão geral', 'layout-dashboard'], ['pedidos', 'Pedidos', 'package'], ['produtos', 'Produtos', 'sofa'], ['categorias', 'Categorias', 'layers'],
-  ['promocoes', 'Promoções', 'tag'], ['banners', 'Banners', 'image'], ['cupons', 'Cupons', 'ticket-percent'], ['clientes', 'Clientes', 'users'],
+  ['inicio', 'Visão geral', 'layout-dashboard'], ['produtos', 'Produtos', 'sofa'], ['categorias', 'Categorias', 'layers'],
+  ['promocoes', 'Promoções', 'tag'], ['banners', 'Banners', 'image'], ['clientes', 'Clientes', 'users'],
   ['mensagens', 'Mensagens', 'message-square'], ['configuracoes', 'Configurações', 'settings'],
 ];
 const ROUTES = {
-  inicio: sales.dashboard, pedidos: sales.orders, pedido: sales.order, clientes: sales.customers, cliente: sales.customer,
-  produtos: catalog.products, produto: catalog.productForm, categorias: catalog.categories, promocoes: catalog.promotions, banners: catalog.banners, cupons: catalog.coupons,
+  inicio: people.dashboard, clientes: people.customers, cliente: people.customer,
+  produtos: catalog.products, produto: catalog.productForm, categorias: catalog.categories, promocoes: catalog.promotions, banners: catalog.banners,
   mensagens: manage.messages, configuracoes: manage.settings,
 };
-const PARENT = { pedido: 'pedidos', produto: 'produtos', cliente: 'clientes' };
+const PARENT = { produto: 'produtos', cliente: 'clientes' };
 const app = $('#app');
 
 function login(message) {

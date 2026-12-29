@@ -1,5 +1,7 @@
 // Cabeçalho, rodapé, carrinho lateral e sessão, comuns a todas as páginas da loja.
 import { $, $$, api, busy, digits, html, icon, img, isStatic, money, mount, on, plural, toast } from './core.js';
+import { productLabel, SHOW_PRICES } from './display.js';
+import { sendCartButton } from './components/whatsapp.js';
 
 const NAV = [['/', 'Início'], ['/produtos', 'Produtos']];
 const NAV_END = [['/sobre', 'Sobre nós'], ['/contato', 'Contato']];
@@ -15,8 +17,8 @@ function renderHeader() {
   const search = (id) => html`<form class="search" action="/produtos" role="search"><label class="sr-only" for="${id}">Pesquisar móveis</label><input id="${id}" type="search" name="q" value="${q}" placeholder="Pesquisar móveis" maxlength="80"><button type="submit" aria-label="Pesquisar">${icon('search')}</button></form>`;
   mount($('#site-header'), html`
     <div class="topbar"><div class="container">
-      <ul>${store.ships_nationwide && html`<li>${icon('truck')}Entrega para todo o Brasil</li>`}<li>${icon('banknote')}Pague só na entrega</li>${store.hours && html`<li class="wide">${icon('clock')}${store.hours}</li>`}</ul>
-      <a href="${account[0]}">${icon('user')}${account[1]}</a>
+      <ul><li>${icon('whatsapp')}Monte sua lista e converse com a loja</li>${store.hours && html`<li class="wide">${icon('clock')}${store.hours}</li>`}</ul>
+      ${!isStatic && html`<a href="${account[0]}">${icon('user')}${account[1]}</a>`}
     </div></div>
     <div class="container header-row">
       <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-haspopup="dialog">${icon('menu')}</button>
@@ -29,14 +31,14 @@ function renderHeader() {
       </nav>
       ${search('q-desk')}
       <div class="header-actions">
-        <a class="icon-btn" href="${account[0]}" aria-label="${user ? 'Minha conta' : 'Entrar na conta'}">${icon('user')}</a>
+        ${!isStatic && html`<a class="icon-btn" href="${account[0]}" aria-label="${user ? 'Minha conta' : 'Entrar na conta'}">${icon('user')}</a>`}
         <button class="icon-btn cart-btn" type="button" data-open-cart aria-label="Abrir carrinho">${icon('shopping-cart')}<span class="cart-count" data-cart-count hidden></span></button>
       </div>
     </div>
     <div class="container search-mobile">${search('q-mob')}</div>
     <dialog class="drawer drawer-left" aria-label="Menu">
       <div class="drawer-head">${logo()}<button class="icon-btn" type="button" data-close aria-label="Fechar menu">${icon('x')}</button></div>
-      <nav class="drawer-nav" aria-label="Menu">${NAV.map(navLink)}<h3>Categorias</h3>${categories.map((c) => html`<a class="cat" href="/produtos?category=${c.slug}">${icon(c.icon)}${c.name}</a>`)}<hr>${NAV_END.map(navLink)}${navLink([account[0], user ? 'Minha conta' : 'Entrar ou criar conta'])}</nav>
+      <nav class="drawer-nav" aria-label="Menu">${NAV.map(navLink)}<h3>Categorias</h3>${categories.map((c) => html`<a class="cat" href="/produtos?category=${c.slug}">${icon(c.icon)}${c.name}</a>`)}<hr>${NAV_END.map(navLink)}${!isStatic && navLink([account[0], user ? 'Minha conta' : 'Entrar ou criar conta'])}</nav>
     </dialog>`);
 
   const header = $('#site-header');
@@ -58,10 +60,10 @@ function renderFooter() {
   const social = ['instagram', 'facebook', 'youtube', 'tiktok'].filter((k) => s[k]);
   const label = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', tiktok: 'TikTok' };
   mount($('#site-footer'), html`
-    ${s.demo_mode === 'true' && !isStatic && html`<p class="demo-note">${icon('info')}Loja em demonstração: produtos e contatos são dados de teste.</p>`}
+    ${s.demo_mode === 'true' && html`<p class="demo-note">${icon('info')}Loja em demonstração: produtos e contatos são dados de teste.</p>`}
     <div class="container footer-grid">
-      <div>${logo()}<p class="footer-about">Sofás, camas, mesas e armários com medidas completas, entrega com prazo pelo CEP e pagamento só na hora de receber.</p><p>${s.company_name}${s.cnpj && html`<br>CNPJ ${s.cnpj}`}</p></div>
-      <nav aria-label="Links rápidos"><h2>Links rápidos</h2>${[...NAV, ...NAV_END, ['/conta', 'Minha conta']].map(([h, l]) => html`<a href="${h}">${l}</a>`)}</nav>
+      <div>${logo()}<p class="footer-about">Sofás, camas, mesas e armários com medidas completas. Monte sua lista e converse com a loja pelo WhatsApp.</p><p>${s.company_name}${s.cnpj && html`<br>CNPJ ${s.cnpj}`}</p></div>
+      <nav aria-label="Links rápidos"><h2>Links rápidos</h2>${[...NAV, ...NAV_END, ...(isStatic ? [] : [['/conta', 'Minha conta']])].map(([h, l]) => html`<a href="${h}">${l}</a>`)}</nav>
       <div><h2>Contato</h2>
         ${s.phone && html`<a href="tel:+55${digits(s.phone)}">${icon('phone')}${s.phone}</a>`}
         ${s.whatsapp && html`<a href="https://wa.me/${s.whatsapp}" target="_blank" rel="noopener">${icon('whatsapp')}WhatsApp</a>`}
@@ -70,7 +72,7 @@ function renderFooter() {
       <div>${social.length > 0 && html`<h2>Siga-nos</h2><div class="social">${social.map((k) => html`<a class="icon-btn" href="${s[k]}" target="_blank" rel="noopener" aria-label="${label[k]}">${icon(k)}</a>`)}</div>`}
         <h2>Informações</h2><a href="/privacidade">Política de privacidade</a><a href="/termos">Termos de uso</a></div>
     </div>
-    <div class="container footer-end"><p>© ${new Date().getFullYear()} Modumax. Todos os direitos reservados.</p><p>${icon('banknote')}Pagamento pessoalmente, na entrega</p></div>`);
+    <div class="container footer-end"><p>© ${new Date().getFullYear()} Modumax. Todos os direitos reservados.</p></div>`);
   $$('[data-store]').forEach((el) => { el.textContent = s[el.dataset.store] || el.textContent; });
   $$('[data-store-mail]').forEach((el) => { el.textContent = s.email; el.href = `mailto:${s.email}`; });
 }
@@ -80,11 +82,11 @@ export const qtyControl = (value, max, attrs = '') => html`<div class="qty" ${at
 
 export const cartItem = (i) => html`<li class="cart-item" data-item="${i.id}" data-qty="${i.quantity}">
   <a href="/produto/${i.slug}" tabindex="-1" aria-hidden="true"><img src="${img(i.image_url, 200, 170)}" alt="" width="100" height="85" loading="lazy"></a>
-  <div class="cart-item-info"><a href="/produto/${i.slug}">${i.name}</a>${i.variant_name && html`<span class="muted">Cor: ${i.variant_name}</span>`}
-    <span class="tnum">${i.original_price_cents > i.unit_price_cents && html`<s>${money(i.original_price_cents)}</s> `}<strong>${money(i.unit_price_cents)}</strong></span>
+  <div class="cart-item-info"><a href="/produto/${i.slug}">${productLabel(i)}</a>${i.variant_name && html`<span class="muted">Cor: ${i.variant_name}</span>`}
+    ${SHOW_PRICES && html`<span class="tnum">${i.original_price_cents > i.unit_price_cents && html`<s>${money(i.original_price_cents)}</s> `}<strong>${money(i.unit_price_cents)}</strong></span>`}
     ${i.issue && html`<span class="issue">${i.issue}</span>`}
-    <div class="cart-item-actions">${qtyControl(i.quantity, Math.min(i.available, 99))}<button class="icon-btn" type="button" data-remove aria-label="Remover ${i.name}">${icon('trash-2')}</button></div></div>
-  <strong class="line-total tnum">${money(i.line_total_cents)}</strong></li>`;
+    <div class="cart-item-actions">${qtyControl(i.quantity, Math.min(i.available, 99))}<button class="icon-btn" type="button" data-remove aria-label="Remover ${productLabel(i)}">${icon('trash-2')}</button></div></div>
+  ${SHOW_PRICES && html`<strong class="line-total tnum">${money(i.line_total_cents)}</strong>`}</li>`;
 
 const listeners = new Set();
 export const onCart = (fn) => { listeners.add(fn); fn(session.cart); };
@@ -115,18 +117,17 @@ function buildDrawer() {
   document.body.append(d);
   bindCartList(d);
   onCart((c) => mount($('.drawer-body', d), c.items.length ? html`<ul class="cart-list">${c.items.map(cartItem)}</ul>
-    <div class="drawer-foot"><p class="total"><span>Subtotal</span><strong class="tnum">${money(c.total_cents)}</strong></p>
-      ${c.discount_cents > 0 && html`<p class="muted">Cupom ${c.coupon.code}: ${money(c.discount_cents)} de desconto já aplicado.</p>`}
-      <a class="btn btn-primary btn-block" href="/checkout">Finalizar pedido ${icon('arrow-right')}</a><a class="btn btn-soft btn-block" href="/carrinho">Ver carrinho</a></div>`
+    <div class="drawer-foot">${SHOW_PRICES && html`<p class="total"><span>Total</span><strong class="tnum">${money(c.total_cents)}</strong></p>`}
+      ${sendCartButton(c)}<a class="btn btn-soft btn-block" href="/carrinho">Ver carrinho</a></div>`
     : html`<div class="empty-state">${icon('cat-sofas')}<h3>Seu carrinho está vazio</h3><p>Escolha um móvel para começar.</p><a class="btn btn-primary" href="/produtos">Ver produtos</a></div>`));
 }
 export const openCart = () => { const d = $('.drawer-right'); if (!d.open) d.showModal(); };
 
-export async function addToCart(button, body, { silent = false } = {}) {
+export async function addToCart(button, body) {
   const cart = await busy(button, () => api.post('/cart/items', body));
   if (!cart) return false;
   setCart(cart);
-  if (!silent) openCart();
+  openCart();
   return true;
 }
 
@@ -147,7 +148,6 @@ export async function start() {
     const [info, me, cart] = await Promise.all([api.get('/store'), api.get('/auth/me'), api.get('/cart')]);
     Object.assign(session, { store: info.store, categories: info.categories, user: me.user });
     renderHeader();
-    if (isStatic) $('header')?.insertAdjacentHTML('beforebegin', String(html`<p class="demo-note static-note">${icon('info')}Versão de demonstração: navegue pelos produtos. Carrinho, conta e pedidos funcionam só na loja completa.</p>`));
     renderFooter();
     buildDrawer();
     setCart(cart);

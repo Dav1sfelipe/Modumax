@@ -1,5 +1,5 @@
 // O que a loja mostra nas páginas de produtos. Troque para true para voltar a exibir.
-// Carrinho, checkout e pedidos sempre mostram item e valor: o cliente precisa saber o que está pagando.
+// Vale também para o carrinho e para a mensagem enviada ao WhatsApp, que identifica cada móvel pelo código.
 export const SHOW_NAMES = false;
 export const SHOW_PRICES = false;
 

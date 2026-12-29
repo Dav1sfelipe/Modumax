@@ -16,7 +16,6 @@ test('catálogo: promoção, filtros, busca sem acento e produto inativo oculto'
   assert.deepEqual(await list('q=avela'), ['Poltrona Avelã']);
   assert.deepEqual(await list('q=UNICA&in_stock=1'), []);
   assert.deepEqual(await list('min=100000&max=160000'), ['Poltrona Avelã']);
-  assert.deepEqual(await list('best=1'), [], 'sem pedido não há mais vendidos');
   assert.equal((await c.get("/api/products?q=%25'%20OR%201=1--")).data.total, 0);
   assert.equal((await c.get('/api/products?sort=;drop')).status, 422);
   await t.query("UPDATE products SET status = 'inactive' WHERE id = $1", [b.id]);
@@ -31,7 +30,7 @@ test('carrinho: limite de estoque, quantidade e soma ao entrar na conta', async 
   assert.equal((await user.get('/api/cart')).data.count, 0);
 
   const add = await user.post('/api/cart/items', { product_id: p.id, quantity: 2 });
-  assert.equal(add.data.subtotal_cents, 20000);
+  assert.equal(add.data.total_cents, 20000);
   const over = await user.post('/api/cart/items', { product_id: p.id, quantity: 2 });
   assert.deepEqual([over.status, over.data.error.code], [409, 'OUT_OF_STOCK']);
   const item = add.data.items[0].id;
@@ -51,52 +50,26 @@ test('variações: exige a cor e respeita o estoque de cada uma', async () => {
   const c = t.client();
   assert.equal((await c.post('/api/cart/items', { product_id: p.id })).data.error.code, 'VARIANT_REQUIRED');
   assert.equal((await c.post('/api/cart/items', { product_id: p.id, variant_id: v.id, quantity: 2 })).status, 409);
-  assert.equal((await c.post('/api/cart/items', { product_id: p.id, variant_id: v.id })).data.subtotal_cents, 105000);
+  assert.equal((await c.post('/api/cart/items', { product_id: p.id, variant_id: v.id })).data.total_cents, 105000);
 });
 
-test('última unidade: dois clientes simultâneos, só um compra', async () => {
-  const p = await t.product({ stock: 1 });
-  const [a, b] = await Promise.all([t.customer(), t.customer()]);
-  await Promise.all([a, b].map((c) => c.post('/api/cart/items', { product_id: p.id })));
-  const body = () => t.checkoutBody(100000 + 5000 + 1000);
-  const r = await Promise.all([a.post('/api/checkout/orders', body()), b.post('/api/checkout/orders', body())]);
-  assert.deepEqual(r.map((x) => x.status).sort(), [201, 409]);
-  assert.equal(await t.stockOf(p.id), 0);
-  const loser = r[0].status === 201 ? b : a;
-  assert.equal((await loser.get('/api/cart')).data.has_issues, true);
+test('carrinho traz o que a mensagem do WhatsApp precisa e avisa quando o estoque acaba', async () => {
+  const p = await t.product({ stock: 2 });
+  await t.query("UPDATE products SET short_description = 'Tecido cinza' WHERE id = $1", [p.id]);
+  const c = t.client();
+  const { items: [i], has_issues } = (await c.post('/api/cart/items', { product_id: p.id, quantity: 2 })).data;
+  assert.deepEqual([i.sku, i.slug, i.short_description, i.category_name, i.quantity, i.issue, has_issues], [p.sku, p.slug, 'Tecido cinza', 'Sofás', 2, null, false]);
+  await t.query('UPDATE products SET stock = 1 WHERE id = $1', [p.id]);
+  const after = (await c.get('/api/cart')).data;
+  assert.deepEqual([after.has_issues, after.items[0].issue], [true, 'Restam apenas 1 em estoque.']);
 });
 
-test('checkout: idempotente, confere preço, CEP, CPF e exige login', async () => {
-  const p = await t.product({ price: 100000 });
+test('compra, frete e cupom não existem mais', async () => {
   const c = await t.customer();
-  await c.post('/api/cart/items', { product_id: p.id });
-  const total = 106000;
-  assert.equal((await t.client().post('/api/checkout/orders', t.checkoutBody(total))).status, 401);
-  assert.equal((await c.post('/api/checkout/orders', t.checkoutBody(1))).data.error.code, 'PRICE_CHANGED');
-  const badCpf = t.checkoutBody(total); badCpf.customer.cpf = '11111111111';
-  assert.ok((await c.post('/api/checkout/orders', badCpf)).data.error.fields['customer.cpf']);
-  assert.equal((await c.post('/api/checkout/orders', t.checkoutBody(total, { address: { ...t.address, state: 'RJ' } }))).data.error.code, 'CEP_STATE');
-  assert.equal((await c.post('/api/shipping/quote', { cep: '20040-020' })).data.error.code, 'NO_SHIPPING');
-  const body = t.checkoutBody(total);
-  const r = await Promise.all([c.post('/api/checkout/orders', body), c.post('/api/checkout/orders', body)]);
-  assert.equal(r[0].data.order.id, r[1].data.order.id);
-  assert.equal((await t.one('SELECT count(*) AS n FROM orders WHERE user_id = $1', [c.user.id])).n, 1);
-});
-
-test('cupom: mínimo, desconto e limite de usos', async () => {
-  const p = await t.product({ price: 100000 });
-  await t.query("INSERT INTO coupons (code, discount_type, discount_value, min_subtotal_cents, max_uses) VALUES ('DEZ','percent',10,150000,1)");
-  const c = await t.customer();
-  await c.post('/api/cart/items', { product_id: p.id });
-  assert.equal((await c.post('/api/cart/coupon', { code: 'dez' })).status, 422);
-  await c.post('/api/cart/items', { product_id: p.id });
-  const ok = (await c.post('/api/cart/coupon', { code: 'dez' })).data;
-  assert.deepEqual([ok.discount_cents, ok.total_cents], [20000, 180000]);
-  const o = (await c.post('/api/checkout/orders', t.checkoutBody(180000 + 7000))).data.order;
-  assert.deepEqual([o.coupon_code, o.discount_cents], ['DEZ', 20000]);
-  const other = await t.customer();
-  await other.post('/api/cart/items', { product_id: p.id, quantity: 2 });
-  assert.match((await other.post('/api/cart/coupon', { code: 'DEZ' })).data.error.message, /limite/);
+  for (const path of ['/api/checkout/orders', '/api/shipping/quote', '/api/cart/coupon']) assert.equal((await c.post(path)).status, 404, path);
+  for (const path of ['/api/orders/1', '/api/account/orders', '/api/account/addresses', '/api/shipping/cep/01310100', '/checkout', '/pedido/1']) assert.equal((await c.get(path)).status, 404, path);
+  const { store } = (await c.get('/api/store')).data;
+  assert.equal('ships_nationwide' in store, false);
 });
 
 test('conta: senha com hash, recuperação de uso único, exportação e exclusão (LGPD)', async () => {
@@ -113,22 +86,15 @@ test('conta: senha com hash, recuperação de uso único, exportação e exclus�
   const reset = () => t.client().post('/api/auth/reset-password', { token: 'token-de-teste-1234567890', password: 'novasenha9' });
   assert.equal((await reset()).status, 200);
   assert.equal((await reset()).status, 400);
-  assert.equal((await c.get('/api/account/orders')).status, 401, 'sessões antigas encerradas');
+  assert.equal((await c.get('/api/account/export')).status, 401, 'sessões antigas encerradas');
   assert.equal((await c.post('/api/auth/login', { email: c.email, password: 'senha1234' })).status, 401);
   assert.equal((await c.post('/api/auth/login', { email: c.email, password: 'novasenha9' })).status, 200);
 
-  await c.post('/api/account/addresses', t.address);
-  assert.equal((await c.get('/api/account/export')).data.enderecos.length, 1);
+  const p = await t.product({ name: 'Mesa Exportada' });
+  await c.post('/api/cart/items', { product_id: p.id });
+  assert.equal((await c.get('/api/account/export')).data.carrinho[0].name, 'Mesa Exportada');
   assert.equal((await c.del('/api/account', { current_password: 'errada' })).status, 422);
   assert.equal((await c.del('/api/account', { current_password: 'novasenha9' })).status, 200);
   assert.equal((await t.one('SELECT name FROM users WHERE id = $1', [c.user.id])).name, 'Conta excluída');
-  assert.equal((await t.one('SELECT count(*) AS n FROM addresses WHERE user_id = $1', [c.user.id])).n, 0);
-});
-
-test('endereço de outro cliente não pode ser alterado', async () => {
-  const [a, b] = [await t.customer(), await t.customer()];
-  const { id } = (await a.post('/api/account/addresses', t.address)).data.address;
-  assert.equal((await b.put(`/api/account/addresses/${id}`, t.address)).status, 404);
-  await b.del(`/api/account/addresses/${id}`);
-  assert.equal((await a.get('/api/account/addresses')).data.addresses.length, 1);
+  assert.equal((await t.one('SELECT count(*) AS n FROM carts WHERE user_id = $1', [c.user.id])).n, 0);
 });

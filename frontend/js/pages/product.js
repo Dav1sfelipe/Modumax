@@ -1,7 +1,6 @@
-import { $, $$, api, busy, date, html, icon, img, money, mount, on, plural } from '../core.js';
+import { $, $$, api, date, html, icon, img, money, mount, on, plural } from '../core.js';
 import { addToCart, pageError, qtyControl, start } from '../layout.js';
 import { productCard } from '../components/product-card.js';
-import { buyAssurance } from '../components/trust.js';
 import { productLabel, SHOW_NAMES, SHOW_PRICES } from '../display.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').at(-1));
@@ -29,9 +28,7 @@ function render(p) {
         ${SHOW_PRICES && html`<div id="price" aria-live="polite"></div>`}
         ${variant && html`<fieldset class="colors"><legend>Cor: <strong id="color-name"></strong></legend>${p.variants.map((v) => html`<label title="${v.name}"><input type="radio" name="variant" value="${v.id}" ${v === variant && html`checked`}><span class="swatch" data-color="${v.color_hex ?? '#E9DDD0'}"></span><span class="sr-only">${v.name}${v.available === 0 && ' (esgotado)'}</span></label>`)}</fieldset>`}
         <p id="stock" class="stock" role="status"></p>
-        <div class="buy"><div id="qty"></div><button class="btn btn-outline" type="button" id="add">${icon('shopping-cart')} Adicionar ao carrinho</button><button class="btn btn-primary" type="button" id="buy">Comprar agora</button></div>
-        ${buyAssurance()}
-        <form class="ship-calc" novalidate><label for="cep">Calcular entrega</label><div><input id="cep" inputmode="numeric" data-mask="cep" placeholder="00000-000" autocomplete="postal-code"><button class="btn btn-soft" type="submit">Calcular</button></div><p id="ship" role="status"></p></form>
+        <div class="buy"><div id="qty"></div><button class="btn btn-primary" type="button" id="add">${icon('shopping-cart')} Adicionar ao carrinho</button></div>
       </div></div>
     <div class="product-details"><section><h2>Sobre este móvel</h2>${p.description.split(/\n+/).map((t) => html`<p>${t}</p>`)}</section>
       <section><h2>Medidas e materiais</h2><dl class="specs">${dims.map(([l, v]) => html`<div><dt>${l}</dt><dd>${v.toLocaleString('pt-BR')} cm</dd></div>`)}
@@ -52,7 +49,6 @@ function render(p) {
     mount(s, n === 0 ? html`${icon('circle-x')}Sem estoque no momento` : html`${icon('circle-check')}${n <= 3 ? `Últimas unidades: ${plural(n, 'disponível', 'disponíveis')}` : `Em estoque: ${n} unidades`}`);
     mount($('#qty'), qtyControl(qty, Math.min(n, 99)));
     $('#add').disabled = n === 0;
-    $('#buy').disabled = n === 0;
   };
   update();
 
@@ -63,19 +59,7 @@ function render(p) {
     $$('[data-img]').forEach((t) => t.setAttribute('aria-current', t === b));
   });
   on(main, 'change', '[name=variant]', (r) => { variant = p.variants.find((v) => v.id === Number(r.value)); update(); });
-  on($('#qty'), 'click', '[data-step]', (b) => { qty += Number(b.dataset.step); update(); $('#ship').textContent = ''; });
+  on($('#qty'), 'click', '[data-step]', (b) => { qty += Number(b.dataset.step); update(); });
   const body = () => ({ product_id: p.id, variant_id: variant?.id ?? null, quantity: qty });
   $('#add').onclick = (ev) => addToCart(ev.currentTarget, body());
-  $('#buy').onclick = async (ev) => { if (await addToCart(ev.currentTarget, body(), { silent: true })) location.href = '/checkout'; };
-  $('.ship-calc').onsubmit = (ev) => {
-    ev.preventDefault();
-    const out = $('#ship');
-    out.textContent = '';
-    busy($('button', ev.target), async () => {
-      try {
-        const q = await api.post('/shipping/quote', { cep: $('#cep').value, product_id: p.id, quantity: qty });
-        mount(out, html`${icon('truck')}<span><strong>${q.cents ? money(q.cents) : 'Grátis'}</strong> para ${q.state}, em até ${q.days} dias úteis após a confirmação</span>`);
-      } catch (err) { out.textContent = err.message; }
-    });
-  };
 }

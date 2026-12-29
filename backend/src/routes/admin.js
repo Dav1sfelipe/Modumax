@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { limits, loadAdmin, requireRole, validate } from '../middlewares/index.js';
-import { STATES, wrap } from '../utils/index.js';
+import { wrap } from '../utils/index.js';
 import * as s from '../utils/schemas.js';
 import * as admin from '../controllers/admin.js';
 
@@ -11,9 +11,7 @@ const params = s.idParam;
 const page = z.coerce.number().int().min(1).max(10_000).default(1);
 const search = z.string().trim().max(120).optional();
 const flag = z.enum(['1', '']).optional().transform(Boolean);
-const day = z.union([z.literal(''), z.iso.date()]).optional();
 const blank = (schema) => z.union([z.literal('').transform(() => undefined), schema]).optional();
-const FULFILLMENT = ['awaiting_processing', 'preparing', 'shipped', 'in_transit', 'delivered'];
 
 r.post('/login', limits.loginIp, limits.login, validate({ body: z.object({ email: s.email, password: z.string('Informe a senha.').min(1, 'Informe a senha.').max(200) }) }), wrap(admin.login));
 r.post('/logout', wrap(admin.logout));
@@ -25,14 +23,7 @@ const owner = requireRole('owner');
 
 r.get('/me', admin.me);
 r.post('/password', limits.sensitive, validate({ body: z.object({ current_password: z.string().min(1).max(200), password: s.adminPassword }) }), wrap(admin.changePassword));
-r.get('/dashboard', validate({ query: z.object({ days: z.coerce.number().int().min(7).max(365).default(30) }) }), wrap(admin.dashboard));
-
-// ── Pedidos ──
-r.get('/orders', validate({ query: z.object({ q: search, view: z.enum(['active', 'receivable', 'cancelled', 'all']).default('active'), fulfillment_status: blank(z.enum(FULFILLMENT)), from: day, to: day, page }) }), wrap(admin.orders));
-r.get('/orders/:id', validate({ params }), wrap(admin.order));
-r.patch('/orders/:id/fulfillment', manager, validate({ params, body: z.object({ fulfillment_status: z.enum(FULFILLMENT), tracking_code: s.optionalText(80), note: s.optionalText(300) }) }), wrap(admin.updateFulfillment));
-r.post('/orders/:id/payment', manager, validate({ params, body: z.object({ received: s.bool }) }), wrap(admin.markPaid));
-r.post('/orders/:id/cancel', manager, validate({ params }), wrap(admin.cancel));
+r.get('/dashboard', wrap(admin.dashboard));
 
 // ── Produtos ──
 const dimension = z.number().positive('Use um valor maior que zero.').max(99_999).nullish();
@@ -70,10 +61,6 @@ const resources = {
   }),
   banners: z.object({ image_url: s.imageUrl, title: s.text(2, 90, 'o título'), subtitle: s.optionalText(160), promo_text: s.optionalText(60), button_label: s.optionalText(30), link_url: s.linkUrl.default('/produtos'), sort_order: sort, active: s.bool.default(true), starts_at: s.dateTime, ends_at: s.dateTime })
     .refine((v) => !v.starts_at || !v.ends_at || v.ends_at > v.starts_at, { path: ['ends_at'], message: 'O término deve ser depois do início.' }),
-  coupons: z.object({
-    code: z.string('Informe o código.').trim().toUpperCase().regex(/^[A-Z0-9_-]{3,30}$/, 'Use de 3 a 30 letras, números, - ou _.'), discount_type: z.enum(['percent', 'fixed']),
-    discount_value: z.number('Informe o desconto.').int().min(1, 'Informe o desconto.').max(100_000_000), min_subtotal_cents: s.cents.default(0), max_uses: z.number().int().positive().nullish(), starts_at: s.dateTime, ends_at: s.dateTime, active: s.bool.default(true),
-  }).refine((v) => v.discount_type !== 'percent' || v.discount_value <= 90, { path: ['discount_value'], message: 'O desconto máximo é 90%.' }),
 };
 for (const [name, body] of Object.entries(resources)) {
   const c = admin.resource(name);
@@ -98,7 +85,6 @@ r.put('/settings', owner, validate({
     email: s.email, address: s.optionalText(200), hours: s.optionalText(120), instagram: url, facebook: url, youtube: url, tiktok: url, demo_mode: z.enum(['true', 'false']),
   }),
 }), wrap(admin.saveSettings));
-r.put('/shipping', owner, validate({ body: z.object({ rates: z.array(z.object({ state: z.enum(STATES), base_cents: s.cents, per_kg_cents: s.cents, days: z.number().int().min(1).max(120), active: s.bool })).min(1).max(27) }) }), wrap(admin.saveShipping));
 r.get('/team', owner, wrap(admin.team));
 const teamBody = z.object({ name: s.text(2, 120, 'o nome'), email: s.email, role: z.enum(['owner', 'manager', 'viewer']), active: s.bool.default(true), password: z.union([z.literal('').transform(() => undefined), s.adminPassword]).optional() });
 r.post('/team', owner, validate({ body: teamBody }), wrap(admin.saveAdmin));

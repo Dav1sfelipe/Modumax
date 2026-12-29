@@ -40,7 +40,7 @@ jobs:
       - run: npm ci
       - name: Sintaxe do frontend
         run: find frontend/js -name '*.js' -print0 | xargs -0 -n1 node --check
-      - name: Testes (pedidos, loja e painel)
+      - name: Testes (loja, carrinho e painel)
         run: npm test
 
   loja:
@@ -86,7 +86,7 @@ jobs:
           check / 200
           check /produtos 200
           check /carrinho 200
-          check /checkout 200
+          check /checkout 404
           check /admin/ 200
           check /pagina-inexistente 404
           total=$(curl -sf 'localhost:3000/api/products' | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log((j.items||j.products||j).length)})")

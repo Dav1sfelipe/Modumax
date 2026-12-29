@@ -1,7 +1,7 @@
-// Produtos, categorias, promoções, banners e cupons.
+// Produtos, categorias, promoções e banners.
 import { $, api, busy, check, confirmModal, date, dateTime, digits, field, handleForm, html, icon, img, masks, money, mount, on, openModal, pill, toast, toCents } from '../core.js';
 import { ctx, route } from './app.js';
-import { pager } from './sales.js';
+import { pager } from './people.js';
 
 const STATUS = { active: ['Ativo', 'ok'], inactive: ['Inativo', 'warn'], archived: ['Arquivado', ''] };
 const number = (v) => (String(v ?? '').trim() === '' ? null : Number(String(v).replace(',', '.')));
@@ -23,10 +23,10 @@ export async function products(root, { params }) {
     <section class="box"><form class="toolbar"><label class="grow">Buscar<input type="search" name="q" placeholder="Nome ou SKU"></label><label>Categoria<select name="category_id"><option value="">Todas</option>${cats.map((c) => html`<option value="${c.id}">${c.name}</option>`)}</select></label><label>Situação<select name="status"><option value="">Ativos e inativos</option>${Object.entries(STATUS).map(([k, [l]]) => html`<option value="${k}">${l}</option>`)}</select></label><label class="check"><input type="checkbox" name="low" value="1" ${f.low && html`checked`}><span>Só estoque baixo</span></label></form><div id="list"></div></section>`);
   const load = async () => {
     const d = await api.get('/admin/products', f);
-    mount($('#list', root), d.items.length ? html`<div class="table-wrap"><table class="cards-sm"><thead><tr><th>Produto</th><th>Categoria</th><th class="num">Preço</th><th class="num">Estoque</th><th class="num">Vendidos</th><th>Situação</th><th></th></tr></thead><tbody>${d.items.map((p) => html`<tr>
+    mount($('#list', root), d.items.length ? html`<div class="table-wrap"><table class="cards-sm"><thead><tr><th>Produto</th><th>Categoria</th><th class="num">Preço</th><th class="num">Estoque</th><th>Situação</th><th></th></tr></thead><tbody>${d.items.map((p) => html`<tr>
       <td><div class="row-product"><img src="${img(p.image_url, 120, 100)}" alt="" loading="lazy"><span><strong>${p.name}</strong><small>${p.sku}${p.is_demo && ', dado de teste'}</small></span></div></td><td data-l="Categoria">${p.category_name}</td>
       <td data-l="Preço" class="num"><span>${money(p.promo_price_cents ?? p.price_cents)}${p.promo_price_cents && html`<small><s>${money(p.price_cents)}</s></small>`}</span></td>
-      <td data-l="Estoque" class="num"><span>${p.stock <= p.low_stock_threshold ? html`<span class="pill bad">${p.stock}</span>` : p.stock}${p.available < p.stock && html`<small>${p.stock - p.available} em reserva</small>`}</span></td><td data-l="Vendidos" class="num">${p.sold}</td><td data-l="Situação">${pill(STATUS, p.status)}</td>
+      <td data-l="Estoque" class="num"><span>${p.stock <= p.low_stock_threshold ? html`<span class="pill bad">${p.stock}</span>` : p.stock}</span></td><td data-l="Situação">${pill(STATUS, p.status)}</td>
       <td class="actions"><a class="btn btn-soft btn-sm" href="#/produto/${p.id}">${ctx.can('manager') ? 'Editar' : 'Ver'}</a></td></tr>`)}</tbody></table></div>${pager(d)}` : html`<p class="empty">Nenhum produto encontrado.</p>`);
   };
   const form = $('form', root);
@@ -81,7 +81,7 @@ export async function productForm(root, { id }) {
   on(root, 'click', '[data-add-variant]', () => { variants = [...readVariants(), { name: '', color_hex: '#D9C9B4', price_delta_cents: 0, stock: 0, active: true }]; drawVariants(); });
   on(root, 'click', '[data-del-variant]', (b) => { variants = readVariants(); variants.splice(b.dataset.delVariant, 1); drawVariants(); });
   on(root, 'click', '[data-delete]', async (b) => {
-    if (!await confirmModal({ title: 'Excluir produto', message: 'Se o produto já apareceu em algum pedido, ele é arquivado para manter o histórico. Caso contrário, é apagado de vez.', action: 'Excluir', danger: true })) return;
+    if (!await confirmModal({ title: 'Excluir produto', message: 'Se o produto tem vendas antigas registradas, ele é arquivado para manter o histórico. Caso contrário, é apagado de vez.', action: 'Excluir', danger: true })) return;
     busy(b, async () => { const r = await api.del(`/admin/products/${p.id}`); toast(r.result === 'archived' ? 'Produto arquivado.' : 'Produto excluído.'); location.hash = '#/produtos'; });
   });
   on(root, 'click', '[data-promo]', () => promotionModal({ product_id: p.id, product_name: p.name }, cats));
@@ -175,21 +175,4 @@ export async function banners(root) {
     $('[data-banner-file]', d).onchange = (ev) => busy(ev.target.closest('label'), async () => { if (!ev.target.files[0]) return; [url.value] = await sendImages([ev.target.files[0]]); url.dispatchEvent(new Event('input', { bubbles: true })); show(); });
   });
   remover(root, 'banners', 'O banner sai do carrossel e não pode ser recuperado. Para pausar, desative-o.');
-}
-
-export async function coupons(root) {
-  const { items } = await api.get('/admin/coupons');
-  mount(root, html`<div class="view-head"><h1>Cupons</h1>${newButton('Novo cupom')}</div><section class="box">${items.length ? html`<div class="table-wrap"><table class="cards-sm"><thead><tr><th>Código</th><th>Desconto</th><th>Compra mínima</th><th class="num">Usos confirmados</th><th>Período</th><th>Situação</th><th></th></tr></thead><tbody>${items.map((c) => html`<tr><td><strong>${c.code}</strong></td><td data-l="Desconto">${c.discount_type === 'percent' ? `${c.discount_value}%` : money(c.discount_value)}</td><td data-l="Compra mínima">${c.min_subtotal_cents ? money(c.min_subtotal_cents) : 'Sem mínimo'}</td><td data-l="Usos" class="num">${c.used}${c.max_uses && ` de ${c.max_uses}`}</td><td data-l="Período">${period(c)}</td><td data-l="Situação">${c.active ? html`<span class="pill ok">Ativo</span>` : html`<span class="pill">Desativado</span>`}</td><td class="actions">${rowActions(c)}</td></tr>`)}</tbody></table></div>` : html`<p class="empty">Nenhum cupom cadastrado.</p>`}</section>`);
-  wire(root, items, (c) => {
-    const d = editor({ title: c.id ? 'Editar cupom' : 'Novo cupom', path: 'coupons', item: c,
-      body: html`${field({ name: 'code', label: 'Código', value: c.code, maxlength: 30 })}${field({ name: 'discount_type', label: 'Tipo', value: c.discount_type ?? 'percent', options: [['percent', 'Percentual'], ['fixed', 'Valor em reais']], cls: 'c3' })}
-        <div class="c3" data-kind="percent">${field({ name: 'percent', label: 'Desconto (%)', type: 'number', min: 1, max: 90, required: false, value: c.discount_type === 'fixed' ? '' : c.discount_value ?? '' })}</div><div class="c3" data-kind="fixed">${field({ name: 'value', label: 'Desconto (R$)', mask: 'money', required: false, value: c.discount_type === 'fixed' ? c.discount_value : '' })}</div>
-        ${field({ name: 'min', label: 'Compra mínima (R$)', mask: 'money', value: c.min_subtotal_cents || '', required: false, cls: 'c3' })}${field({ name: 'max_uses', label: 'Limite de usos', type: 'number', min: 1, value: c.max_uses ?? '', required: false, cls: 'c3' })}${dates(c)}${check({ name: 'active', label: 'Cupom ativo', checked: c.active })}`,
-      parse: (v) => ({ code: v.code, discount_type: v.discount_type, discount_value: v.discount_type === 'percent' ? Number(v.percent) : toCents(v.value), min_subtotal_cents: toCents(v.min), max_uses: v.max_uses ? Number(v.max_uses) : null, starts_at: toIso(v.starts_at), ends_at: toIso(v.ends_at), active: v.active }) });
-    const f = $('form', d);
-    const sync = () => d.querySelectorAll('[data-kind]').forEach((e) => { e.hidden = e.dataset.kind !== f.elements.discount_type.value; });
-    f.addEventListener('change', sync);
-    sync();
-  });
-  remover(root, 'coupons', 'O código deixa de funcionar. Pedidos que já o usaram não mudam.');
 }

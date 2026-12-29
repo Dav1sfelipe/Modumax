@@ -6,7 +6,6 @@ const LAUNCH_DAYS = 45;
 
 const SORT = {
   relevance: 'available > 0 DESC, sold DESC, created_at DESC, id DESC',
-  best_sellers: 'sold DESC, created_at DESC, id DESC',
   newest: 'created_at DESC, id DESC',
   price_asc: 'effective_price_cents ASC, id',
   price_desc: 'effective_price_cents DESC, id',
@@ -17,7 +16,7 @@ export const SORTS = Object.keys(SORT);
 /** Busca sem diferenciar acentos (sem depender de extensões do PostgreSQL). */
 const plain = (expr) => `translate(lower(${expr}), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')`;
 
-export async function searchProducts({ q, category, min, max, in_stock, promo, best, launch, sort = 'relevance', page = 1, per_page = 12 }) {
+export async function searchProducts({ q, category, min, max, in_stock, promo, launch, sort = 'relevance', page = 1, per_page = 12 }) {
   const where = ['visible'];
   const params = [];
   const add = (sql, value) => { params.push(value); where.push(sql.replaceAll('?', `$${params.length}`)); };
@@ -27,7 +26,6 @@ export async function searchProducts({ q, category, min, max, in_stock, promo, b
   if (max != null) add('effective_price_cents <= ?', max);
   if (in_stock) where.push('available > 0');
   if (promo) where.push('promo_price_cents IS NOT NULL');
-  if (best) where.push('sold > 0');
   if (launch) where.push(`created_at > now() - interval '${LAUNCH_DAYS} days'`);
   const filter = where.join(' AND ');
   const { total } = await one(`SELECT count(*) AS total FROM product_catalog WHERE ${filter}`, params);
@@ -58,9 +56,5 @@ export const activeBanners = () => many(`SELECT id, image_url, title, subtitle, 
   WHERE active AND (starts_at IS NULL OR starts_at <= now()) AND (ends_at IS NULL OR ends_at > now()) ORDER BY sort_order, id`);
 
 export async function storeInfo() {
-  const [settings, shipping] = await Promise.all([
-    many('SELECT key, value FROM store_settings'),
-    one('SELECT count(*) FILTER (WHERE active) AS active, count(*) AS total FROM shipping_rates'),
-  ]);
-  return { ...Object.fromEntries(settings.map((s) => [s.key, s.value])), ships_nationwide: shipping.total === 27 && shipping.active === 27 };
+  return Object.fromEntries((await many('SELECT key, value FROM store_settings')).map((s) => [s.key, s.value]));
 }

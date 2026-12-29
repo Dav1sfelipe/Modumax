@@ -3,8 +3,8 @@ import { session, start } from '../layout.js';
 import { cardSkeletons, productCard } from '../components/product-card.js';
 import { SHOW_PRICES } from '../display.js';
 
-const SORT = [['relevance', 'Relevância'], ['price_asc', 'Menor preço'], ['price_desc', 'Maior preço'], ['newest', 'Mais recentes'], ['best_sellers', 'Mais vendidos'], ['discount', 'Maior desconto']].filter(([k]) => SHOW_PRICES || !k.startsWith('price_'));
-const FLAGS = [['in_stock', 'Disponíveis em estoque'], ['promo', 'Em promoção'], ['best', 'Mais vendidos'], ['launch', 'Lançamentos']];
+const SORT = [['relevance', 'Relevância'], ['price_asc', 'Menor preço'], ['price_desc', 'Maior preço'], ['newest', 'Mais recentes'], ['discount', 'Maior desconto']].filter(([k]) => SHOW_PRICES || !k.startsWith('price_'));
+const FLAGS = [['in_stock', 'Disponíveis em estoque'], ['promo', 'Em promoção'], ['launch', 'Lançamentos']];
 const RANGE = SHOW_PRICES ? ['min', 'max'] : [];
 const KEYS = ['q', 'category', ...RANGE, ...FLAGS.map(([k]) => k), 'sort', 'page'];
 const read = () => Object.fromEntries(KEYS.map((k) => [k, new URLSearchParams(location.search).get(k) ?? '']));
@@ -40,7 +40,7 @@ function syncForm() {
 async function load() {
   const mine = ++ticket;
   const category = session.categories.find((c) => c.slug === state.category);
-  const title = state.q ? `Resultados para “${state.q}”` : category?.name ?? (state.promo ? 'Ofertas' : state.best ? 'Mais vendidos' : state.launch ? 'Lançamentos' : 'Todos os produtos');
+  const title = state.q ? `Resultados para “${state.q}”` : category?.name ?? (state.promo ? 'Ofertas' : state.launch ? 'Lançamentos' : 'Todos os produtos');
   $('h1').textContent = title;
   document.title = `${title} | Modumax`;
   mount($('#list'), html`${cardSkeletons(6)}`);
@@ -50,7 +50,7 @@ async function load() {
     const data = await api.get('/products', state);
     if (mine !== ticket) return;
     $('#count').textContent = plural(data.total, 'produto', 'produtos');
-    mount($('#list'), data.items.length ? html`${data.items.map(productCard)}` : html`<div class="empty-state wide">${icon('search')}<h2>Nenhum produto com esses filtros</h2><p>${state.best ? 'Os mais vendidos aparecem aqui conforme as compras são confirmadas.' : 'Tente outra palavra ou remova algum filtro.'}</p><button class="btn btn-primary" type="button" data-reset>Limpar filtros</button></div>`);
+    mount($('#list'), data.items.length ? html`${data.items.map(productCard)}` : html`<div class="empty-state wide">${icon('search')}<h2>Nenhum produto com esses filtros</h2><p>Tente outra palavra ou remova algum filtro.</p><button class="btn btn-primary" type="button" data-reset>Limpar filtros</button></div>`);
     if (data.pages > 1) mount($('.pagination'), html`${Array.from({ length: data.pages }, (_, i) => html`<button type="button" data-page="${i + 1}" ${data.page === i + 1 && html`aria-current="page"`} aria-label="Página ${i + 1}">${i + 1}</button>`)}`);
   } catch (err) {
     if (mine !== ticket) return;

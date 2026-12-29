@@ -23,7 +23,7 @@ async function get(p) {
 }
 
 // Rotas e pastas da loja que aparecem como caminhos absolutos no HTML, JS, CSS e nos dados.
-const ROUTES = 'css|js|assets|uploads|produtos|produto|carrinho|checkout|pedido|entrar|cadastro|recuperar-senha|redefinir-senha|conta|sobre|contato|privacidade|termos';
+const ROUTES = 'css|js|assets|uploads|produtos|produto|carrinho|entrar|cadastro|recuperar-senha|redefinir-senha|conta|sobre|contato|privacidade|termos';
 const PREFIXED = new RegExp(`(["'\`(])/(?=(?:${ROUTES})(?:[/"'\`?#)]|$))`, 'g');
 function rebase(text) {
   if (!base) return text;
@@ -76,9 +76,8 @@ for (const file of await fs.readdir(path.join(front, 'pages'))) await fs.copyFil
 
 await writeJson('store', await get('/store'));
 await writeJson('home', await get('/home'));
-await writeJson('cart', await get('/cart'));
 
-const SORTS = ['relevance', 'best_sellers', 'newest', 'price_asc', 'price_desc', 'discount'];
+const SORTS = ['relevance', 'newest', 'price_asc', 'price_desc', 'discount'];
 const order = {};
 let items = [];
 for (const sort of SORTS) {
@@ -86,9 +85,8 @@ for (const sort of SORTS) {
   order[sort] = list.map((p) => p.id);
   if (!items.length) items = list;
 }
-const best = (await listAll({ best: 1 })).map((p) => p.id);
 const launch = (await listAll({ launch: 1 })).map((p) => p.id);
-await writeJson('catalog', { items, order, best, launch });
+await writeJson('catalog', { items, order, launch });
 
 const productPage = await fs.readFile(path.join(front, 'pages', 'produto.html'), 'utf8');
 await fs.mkdir(path.join(out, 'produto'), { recursive: true });

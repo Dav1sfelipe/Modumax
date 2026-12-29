@@ -2,7 +2,7 @@
 // Nenhum cliente, pedido ou venda é inventado: esses indicadores começam zerados de propósito.
 import { assertEnv } from '../src/config/env.js';
 import { many, one, pool, query, transaction } from '../src/config/db.js';
-import { slugify, STATES } from '../src/utils/index.js';
+import { slugify } from '../src/utils/index.js';
 
 // Ilustrações próprias, geradas por backend/scripts/illustrations.js. Produtos usam o SKU como nome de arquivo.
 const art = (name) => `/assets/images/ilustracoes/${name}.svg`;
@@ -45,24 +45,17 @@ const BANNERS = [
   ['banner-cozinha', 'A cozinha no centro da casa', 'Módulos e banquetas para quem cozinha acompanhado.', '', 'Ver cozinhas', '/produtos?category=cozinhas'],
 ];
 
-const REGIONS = [
-  [['SP'], 9900, 90, 7], [['RJ', 'MG', 'ES', 'PR', 'SC'], 14900, 140, 10], [['RS', 'DF', 'GO', 'MS', 'MT'], 19900, 190, 14],
-  [['BA', 'SE', 'AL', 'PE', 'PB', 'RN', 'CE', 'PI', 'MA'], 24900, 240, 18], [['TO', 'PA', 'AP', 'AM', 'RR', 'AC', 'RO'], 32900, 330, 25],
-];
-
 const SETTINGS = {
-  company_name: 'Modumax Móveis', cnpj: '', phone: '(11) 98765-4321', whatsapp: '5511987654321', email: 'contato@modumax.com.br',
+  company_name: 'Modumax Móveis', cnpj: '', phone: '(11) 98765-4321', whatsapp: '', email: 'contato@modumax.com.br',
   address: 'Av. Exemplo, 123, São Paulo/SP', hours: 'Segunda a sexta, das 9h às 18h', instagram: '', facebook: '', youtube: '', tiktok: '', demo_mode: 'true',
 };
 
-/** catalog: false grava só configurações e frete (sem produtos, banners, cupom nem aviso de demonstração). */
+/** catalog: false grava só as configurações (sem produtos, banners nem aviso de demonstração). */
 export async function seed({ catalog = true } = {}) {
-  // Configurações e frete são idempotentes; o catálogo só entra em um banco sem produtos.
+  // As configurações são idempotentes; o catálogo só entra em um banco sem produtos.
   const settings = catalog ? SETTINGS : { ...SETTINGS, demo_mode: 'false' };
   for (const [k, v] of Object.entries(settings)) await query('INSERT INTO store_settings (key, value) VALUES ($1,$2) ON CONFLICT DO NOTHING', [k, v]);
-  for (const [states, base, kg, days] of REGIONS) for (const uf of states) await query('INSERT INTO shipping_rates (state, base_cents, per_kg_cents, days) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [uf, base, kg, days]);
-  if ((await many('SELECT state FROM shipping_rates')).length !== STATES.length) throw new Error('Tabela de frete incompleta.');
-  if (!catalog) return '✔ configurações e frete iniciais gravados (sem catálogo de demonstração)';
+  if (!catalog) return '✔ configurações iniciais gravadas (sem catálogo de demonstração)';
   if (await one('SELECT 1 FROM products LIMIT 1')) return '✔ catálogo já existente, nada foi alterado';
 
   await transaction(async (db) => {
@@ -85,9 +78,8 @@ export async function seed({ catalog = true } = {}) {
       if (off) await query("INSERT INTO promotions (name, product_id, discount_type, discount_value) VALUES ($1,$2,'percent',$3)", [`Oferta ${name}`, id, off], db);
     }
     for (const [i, [image, ...b]] of BANNERS.entries()) await query('INSERT INTO banners (image_url, title, subtitle, promo_text, button_label, link_url, sort_order) VALUES ($1,$2,$3,$4,$5,$6,$7)', [art(image), ...b, i], db);
-    await query("INSERT INTO coupons (code, discount_type, discount_value, min_subtotal_cents) VALUES ('TESTE10','percent',10,50000) ON CONFLICT DO NOTHING", [], db);
   });
-  return `✔ dados de teste: ${PRODUCTS.length} produtos, ${CATEGORIES.length} categorias, ${BANNERS.length} banners e cupom TESTE10`;
+  return `✔ dados de teste: ${PRODUCTS.length} produtos, ${CATEGORIES.length} categorias e ${BANNERS.length} banners`;
 }
 
 if (process.argv[1]?.endsWith('seed.js')) {

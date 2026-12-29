@@ -1,7 +1,7 @@
 // Preparação para hospedagens (Render e similares), executada antes de cada "npm start" pelo comando "npm run start:prod".
 // Não cria .env nem banco: tudo vem das variáveis de ambiente da hospedagem.
 // 1. Aplica as migrations pendentes.
-// 2. Somente na primeira inicialização (banco sem configurações): grava configurações e frete iniciais
+// 2. Somente na primeira inicialização (banco sem configurações): grava as configurações iniciais
 //    e, com SEED_DEMO_DATA=true, o catálogo de demonstração. Produtos apagados depois nunca voltam.
 // 3. Cria o administrador de ADMIN_EMAIL se ele ainda não existir. Uma senha já trocada no painel não é alterada.
 import { assertEnv } from '../src/config/env.js';

@@ -19,9 +19,9 @@ function frame(title, lead, form) {
 }
 
 function login() {
-  const form = frame('Entre na sua conta', back === '/checkout' ? 'Para concluir a compra e acompanhar a entrega.' : 'Acompanhe pedidos e endereços salvos.', html`<form class="form-grid">
+  const form = frame('Entre na sua conta', 'Seu carrinho fica salvo em qualquer aparelho.', html`<form class="form-grid">
     ${field({ name: 'email', label: 'E-mail', type: 'email', autocomplete: 'email' })}${field({ name: 'password', label: 'Senha', type: 'password', autocomplete: 'current-password' })}
-    <button class="btn btn-primary" type="submit">Entrar</button><p class="auth-links"><a class="link" href="/recuperar-senha">Esqueci minha senha</a><span>Primeira compra? <a class="link" href="/cadastro${keep}">Criar conta</a></span></p></form>`);
+    <button class="btn btn-primary" type="submit">Entrar</button><p class="auth-links"><a class="link" href="/recuperar-senha">Esqueci minha senha</a><span>Ainda não tem conta? <a class="link" href="/cadastro${keep}">Criar conta</a></span></p></form>`);
   handleForm(form, async (v) => { await api.post('/auth/login', v); location.replace(back); });
 }
 
@@ -29,8 +29,7 @@ function register() {
   const form = frame('Crie sua conta', 'Leva menos de um minuto.', html`<form class="form-grid">
     ${field({ name: 'name', label: 'Nome completo', autocomplete: 'name', maxlength: 120 })}
     ${field({ name: 'email', label: 'E-mail', type: 'email', autocomplete: 'email' })}
-    ${field({ name: 'phone', label: 'Telefone com DDD', mask: 'phone', type: 'tel', autocomplete: 'tel-national', cls: 'c3' })}
-    ${field({ name: 'cpf', label: 'CPF', mask: 'cpf', required: false, cls: 'c3', hint: 'Será pedido ao finalizar a compra.' })}
+    ${field({ name: 'phone', label: 'Telefone com DDD', mask: 'phone', type: 'tel', autocomplete: 'tel-national' })}
     ${field({ name: 'password', label: 'Senha', type: 'password', autocomplete: 'new-password', minlength: 8, hint: 'Ao menos 8 caracteres, com letras e números.' })}
     ${check({ name: 'accept_terms', label: html`Li e aceito os <a class="link" href="/termos" target="_blank">termos de uso</a> e a <a class="link" href="/privacidade" target="_blank">política de privacidade</a>.` })}
     ${check({ name: 'marketing_opt_in', label: 'Quero receber ofertas por e-mail (opcional).' })}

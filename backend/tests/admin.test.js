@@ -9,7 +9,7 @@ const productBody = (extra = {}) => ({ sku: 'NOVO-1', name: 'Cadeira Ébano', ca
 test('rotas administrativas exigem sessão de administrador; a de cliente não serve', async () => {
   const visitor = t.client();
   const customer = await t.customer();
-  for (const path of ['me', 'dashboard', 'orders', 'orders/1', 'products', 'customers', 'coupons', 'settings', 'team', 'messages']) {
+  for (const path of ['me', 'dashboard', 'products', 'customers', 'promotions', 'settings', 'team', 'messages']) {
     assert.equal((await visitor.get(`/api/admin/${path}`)).status, 401, path);
     assert.equal((await customer.get(`/api/admin/${path}`)).status, 401, path);
   }
@@ -18,12 +18,12 @@ test('rotas administrativas exigem sessão de administrador; a de cliente não s
 
 test('permissões por função', async () => {
   const [viewer, manager, owner] = [await t.admin('viewer'), await t.admin('manager'), await t.admin('owner')];
-  assert.equal((await viewer.get('/api/admin/orders')).status, 200);
+  assert.equal((await viewer.get('/api/admin/products')).status, 200);
   assert.equal((await viewer.post('/api/admin/products', productBody())).status, 403);
   assert.equal((await viewer.post('/api/admin/banners', {})).status, 403);
   assert.equal((await manager.post('/api/admin/products', productBody())).status, 201);
   assert.equal((await manager.get('/api/admin/team')).status, 403);
-  assert.equal((await manager.put('/api/admin/shipping', { rates: [] })).status, 403);
+  assert.equal((await manager.put('/api/admin/settings', {})).status, 403);
   assert.equal((await owner.get('/api/admin/team')).status, 200);
   assert.equal((await viewer.get('/api/admin/me')).data.admin.role, 'viewer');
 });
@@ -39,11 +39,27 @@ test('produto: criar, editar sem sobrescrever estoque, ajustar, arquivar', async
   assert.equal((await m.post('/api/admin/products', productBody({ sku: 'NOVO-2' }))).status, 409);
   assert.equal((await m.post('/api/admin/products', productBody({ sku: 'X9', images: [{ url: 'javascript:alert(1)' }] }))).status, 422);
 
+  // Produto com venda antiga é arquivado, para não apagar o histórico.
   const c = await t.customer();
   const sold = await t.product();
-  await t.order(c, sold);
+  const old = await t.one(`INSERT INTO orders (user_id, checkout_key, status, fulfillment_status, customer_name, customer_email, customer_phone, customer_cpf, ship_cep, ship_street, ship_number, ship_district, ship_city, ship_state, shipping_service, shipping_days, subtotal_cents, shipping_cents, total_cents)
+    VALUES ($1, gen_random_uuid(), 'confirmed', 'delivered', 'A', 'a', '1', '1', '1', 'r', '1', 'd', 'c', 'SP', 'x', 1, 100, 0, 100) RETURNING id`, [c.user.id]);
+  await t.query("INSERT INTO order_items (order_id, product_id, product_name, sku, quantity, unit_price_cents, original_price_cents) VALUES ($1,$2,'x','x',1,100,100)", [old.id, sold.id]);
   assert.equal((await m.del(`/api/admin/products/${sold.id}`)).data.result, 'archived');
   assert.equal((await m.del(`/api/admin/products/${p.id}`)).data.result, 'deleted');
+});
+
+test('visão geral, carrinho do cliente e número do WhatsApp', async () => {
+  const [owner, c, p] = [await t.admin('owner'), await t.customer(), await t.product()];
+  await c.post('/api/cart/items', { product_id: p.id, quantity: 3 });
+  assert.equal((await owner.get(`/api/admin/customers?q=${c.email}`)).data.items[0].cart_items, 3);
+  assert.equal((await owner.get(`/api/admin/customers/${c.user.id}`)).data.customer.cart[0].sku, p.sku);
+  assert.equal((await owner.get('/api/admin/dashboard')).data.whatsapp, false);
+  const save = (whatsapp) => owner.put('/api/admin/settings', { company_name: 'Loja', email: 'a@b.co', demo_mode: 'false', whatsapp });
+  assert.equal((await save('11999')).status, 422);
+  assert.equal((await save('55 (11) 90000-0000')).status, 200);
+  assert.equal((await owner.get('/api/admin/dashboard')).data.whatsapp, true);
+  assert.equal((await c.get('/api/store')).data.store.whatsapp, '5511900000000');
 });
 
 test('banner agendado aparece só no período; link inseguro é recusado', async () => {

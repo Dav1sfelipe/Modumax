@@ -25,26 +25,14 @@ body { background: #FAF7F3; font-size: .95rem; }
 .cols.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* Indicadores */
-.kpis { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .kpi { padding: 1.05rem 1.25rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -1px -1px 0; text-decoration: none; display: grid; gap: .15rem; align-content: center; }
 a.kpi:hover { background: var(--sand); }
 .kpi span { color: var(--muted); font-size: .88rem; }
 .kpi strong { font: 700 1.55rem/1.2 var(--display); letter-spacing: -.02em; }
-.kpi.main { grid-row: span 2; background: var(--sand); }
-.kpi.main strong { font-size: clamp(1.9rem, 3vw, 2.6rem); }
 .kpi.flag strong { color: var(--bad); }
 
 /* Gráficos */
-.chart { position: relative; }
-.chart svg { width: 100%; height: auto; overflow: visible; }
-.chart .grid { stroke: var(--line); stroke-width: 1; }
-.chart text { fill: var(--muted); font: 12px var(--text); font-variant-numeric: tabular-nums; }
-.chart .bar { fill: var(--walnut); }
-.chart .hit { fill: transparent; }
-.chart .slot:hover .bar, .chart .slot:focus .bar { fill: var(--gold); }
-.chart .slot:focus { outline: none; }
-.tip { position: absolute; z-index: 5; pointer-events: none; background: var(--espresso); color: var(--white); padding: .5rem .7rem; border-radius: 6px; font-size: .84rem; white-space: nowrap; translate: -50% -100%; }
-.tip strong { display: block; font-size: .95rem; }
 .hbars { list-style: none; display: grid; gap: .9rem; }
 .hbars li > div { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: .3rem; }
 .hbars i { display: block; height: 8px; border-radius: 0 4px 4px 0; background: var(--walnut); min-width: 3px; }
@@ -77,9 +65,6 @@ th.num { text-align: right; }
 .kv div { display: grid; grid-template-columns: 150px 1fr; gap: .8rem; }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
 .kv .grand { font: 700 1.1rem var(--display); border-top: 1px solid var(--line); padding-top: .6rem; }
-.log { list-style: none; display: grid; gap: .8rem; }
-.log li { border-left: 2px solid var(--gold); padding-left: .8rem; }
-.log small { color: var(--muted); display: block; }
 .verdict { display: flex; align-items: center; gap: 1rem; border-radius: var(--radius); padding: 1.1rem 1.25rem; background: var(--warn-bg); color: var(--warn); }
 .verdict.ok { background: var(--ok-bg); color: var(--ok); } .verdict.off { background: var(--sand); color: var(--muted); } .verdict.info { background: var(--info-bg); color: var(--info); }
 .verdict > .icon { width: 34px; height: 34px; }
@@ -112,7 +97,7 @@ input[type='color'] { width: 52px; height: 46px; padding: 4px; border: 1px solid
 .login img { width: 54px; height: 54px; }
 .login h1 { font-size: 1.6rem; }
 
-@media (max-width: 1080px) { .kpis { grid-template-columns: repeat(2, 1fr); } .kpi.main { grid-column: span 2; grid-row: auto; } .cols, .cols.even { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1080px) { .kpis { grid-template-columns: repeat(2, 1fr); } .cols, .cols.even { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) {
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .mobile-bar { display: flex; align-items: center; justify-content: space-between; background: var(--espresso); color: var(--white); padding: .4rem 1rem; position: sticky; top: 0; z-index: 20; }
@@ -140,7 +125,6 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .toolbar .check { display: flex; align-items: center; min-height: 42px; font-size: .92rem; }
 .toolbar .check input { margin: 0; }
 .modal-actions { grid-column: 1 / -1; }
-#shipping td input:not([type='checkbox']) { min-width: 90px; max-width: 150px; min-height: 38px; }
 [data-find] { margin-top: .5rem; }
 @media (max-width: 620px) {
   .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

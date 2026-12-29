@@ -61,14 +61,14 @@ export function createApp() {
   // ── Páginas ──
   app.get('/', (_req, res) => res.sendFile(path.join(FRONT, 'index.html')));
   const pages = {
-    '/produtos': 'produtos.html', '/produto/:slug': 'produto.html', '/carrinho': 'carrinho.html', '/checkout': 'checkout.html', '/pedido/:id': 'pedido.html',
+    '/produtos': 'produtos.html', '/produto/:slug': 'produto.html', '/carrinho': 'carrinho.html',
     '/entrar': 'entrar.html', '/cadastro': 'cadastro.html', '/recuperar-senha': 'recuperar-senha.html', '/redefinir-senha': 'redefinir-senha.html',
     '/conta': 'conta.html', '/sobre': 'sobre.html', '/contato': 'contato.html', '/privacidade': 'privacidade.html', '/termos': 'termos.html',
   };
   for (const [route, file] of Object.entries(pages)) app.get(route, page(file));
   const noIndex = (_req, res, next) => { res.set('x-robots-tag', 'noindex'); next(); };
   app.use('/admin', noIndex, express.static(path.join(FRONT, 'admin'), { redirect: true, setHeaders: cache.setHeaders }));
-  app.get('/robots.txt', (_req, res) => res.type('text').send('User-agent: *\nDisallow: /admin\nDisallow: /conta\nDisallow: /checkout\nDisallow: /pedido\n'));
+  app.get('/robots.txt', (_req, res) => res.type('text').send('User-agent: *\nDisallow: /admin\nDisallow: /conta\n'));
   app.get('/favicon.ico', (_req, res) => res.redirect(301, '/assets/icons/favicon.svg'));
 
   app.use((err, req, res, next) => (req.path.startsWith('/api') || !err.status || err.status >= 500 ? next(err) : res.status(err.status).sendFile(path.join(FRONT, 'pages/404.html'))));

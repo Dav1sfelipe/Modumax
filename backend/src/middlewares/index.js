@@ -68,7 +68,6 @@ export const limits = {
   login: limiter(15, 10, ipAndEmail),
   loginIp: limiter(15, 60),
   sensitive: limiter(60, 15),
-  checkout: limiter(10, 20),
 };
 
 export function errorHandler(err, req, res, _next) {

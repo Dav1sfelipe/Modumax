@@ -1,11 +1,11 @@
 # Modumax
 
-E-commerce de móveis com loja, conta do cliente, pedido pelo site com pagamento pessoal na entrega e painel administrativo.
+E-commerce de móveis com loja, conta do cliente, carrinho enviado ao WhatsApp da loja e painel administrativo.
 
 - **Frontend:** HTML5, CSS3 e JavaScript puro (módulos ES, sem etapa de build)
 - **Backend:** Node.js, Express e API REST
 - **Banco:** PostgreSQL, com migrações em SQL
-- **Pagamento:** pessoalmente, na entrega. O site não cobra nem pede dados de cartão
+- **Venda:** negociada por mensagem. O site não vende, não cobra e não calcula frete
 
 ## 1. Pré-requisitos
 
@@ -49,7 +49,7 @@ Para desligá-lo: `npm run db:local:stop`. Para o servidor reiniciar sozinho a c
 |---|---|
 | `npm run db:create` | Cria o banco de `DATABASE_URL`, se não existir |
 | `npm run db:migrate` | Aplica as migrações pendentes de `backend/migrations/` |
-| `npm run db:seed` | Carrega categorias, frete e produtos de teste (opcional, mas o frete e as categorias iniciais vêm daqui) |
+| `npm run db:seed` | Carrega as configurações, as categorias e os produtos de teste |
 | `npm run admin:create` | Cria o proprietário ou redefine a senha dele com o valor do `.env` |
 
 `database/schema.sql` é um retrato do banco completo, só para consulta. Ele é gerado por `npm run db:schema`.
@@ -66,24 +66,25 @@ Todas ficam no `.env` da raiz, que o Git ignora. O `.env.example` explica cada u
 | `SEED_DEMO_DATA` | Catálogo de demonstração na primeira inicialização em hospedagem (seção 12) |
 | `DATABASE_URL`, `DATABASE_SSL` | Conexão com o PostgreSQL |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Primeiro administrador |
-| `SMTP_*`, `MAIL_FROM` | E-mails de pedido confirmado e de recuperação de senha |
+| `SMTP_*`, `MAIL_FROM` | E-mail de recuperação de senha |
 
 Sem SMTP, em desenvolvimento, o link de recuperação aparece no terminal do servidor. Com `NODE_ENV=production`, o servidor se recusa a iniciar se `APP_URL` não for `https://`. Sem SMTP ele inicia e registra um aviso, e os e-mails não são enviados. No Render, `APP_URL` pode ficar vazio, porque o endereço `.onrender.com` é usado automaticamente.
 
-## 5. Pagamento na entrega
+## 5. Cadastrar o WhatsApp da loja
 
-O cliente confirma o pedido no site e paga pessoalmente quando recebe os móveis. Não há nada para configurar. No painel, a equipe abre o pedido e clica em **Registrar pagamento** depois de receber. Um registro feito por engano pode ser desfeito.
+No painel, abra **Configurações** e preencha **WhatsApp** com 55 + DDD + número, só dígitos. É esse número que recebe os carrinhos. Enquanto o campo estiver vazio, o botão abre o WhatsApp com a mensagem pronta e pede para escolher o contato.
+
+A vitrine do GitHub Pages não lê o seu painel: nela, o número vem de `SETTINGS.whatsapp`, em `backend/scripts/seed.js`.
 
 ## 6. Configurar o e-mail
 
-Preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` com os dados do seu provedor e reinicie o servidor. A loja envia a confirmação do pedido e o link de recuperação de senha.
+Preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` com os dados do seu provedor e reinicie o servidor. A loja envia o link de recuperação de senha.
 
-## 7. Testar um pedido
+## 7. Testar o envio do carrinho
 
-1. Crie uma conta na loja e adicione um produto. O cupom `TESTE10` dá 10% em compras acima de R$ 500.
-2. Preencha os dados e o endereço. O CEP completa a rua sozinho.
-3. Confirme o pedido. O estoque baixa na hora.
-4. No painel, abra **Pedidos**, atualize a entrega e registre o pagamento.
+1. Adicione um ou mais produtos ao carrinho. Não é preciso ter conta.
+2. Toque em **Enviar pelo WhatsApp**. A conversa abre com a lista escrita: descrição, cor, quantidade, código e link de cada móvel.
+3. A mensagem só é enviada quando o cliente confirma no WhatsApp.
 
 Testes automatizados, que usam um banco temporário:
 
@@ -98,19 +99,17 @@ Entre em `/admin` com o `ADMIN_EMAIL` e o `ADMIN_PASSWORD` do `.env`. Troque a s
 | Perfil | Pode |
 |---|---|
 | Consulta | Ver tudo, sem alterar |
-| Gerente | Operar pedidos, entregas, pagamentos recebidos, produtos, estoque, promoções, banners e cupons |
-| Proprietário | Tudo, mais dados da loja, frete e equipe |
+| Gerente | Operar produtos, estoque, promoções, banners e mensagens |
+| Proprietário | Tudo, mais dados da loja e equipe |
 
 Esqueceu a senha? Altere `ADMIN_PASSWORD` no `.env` e rode `npm run admin:create`.
 
-## 9. Como funciona um pedido
+## 9. Como funciona o carrinho
 
-1. Ao confirmar, o servidor recalcula preço, cupom, frete e estoque. O valor do navegador nunca é usado; se algo mudou, o cliente revisa antes.
-2. O pedido nasce `confirmed`, o estoque baixa e o carrinho é esvaziado, tudo em uma única transação. Clique duplo gera um pedido só.
-3. A equipe avança a entrega (preparação, enviado, em transporte, entregue) e registra o pagamento quando recebe.
-4. O cliente pode cancelar sozinho enquanto o preparo não começou. Depois disso, só a equipe cancela. O estoque volta automaticamente, uma única vez.
-
-O painel separa o que já foi **Recebido** do que está **A receber na entrega**.
+- O carrinho é uma lista de interesse: não reserva estoque nem registra venda. Depois de fechar negócio, baixe o saldo no painel, em **Produtos**, abrindo o móvel e usando **Movimentar estoque**.
+- Visitantes têm o carrinho guardado por um cookie; quem entra na conta mantém o mesmo carrinho em qualquer aparelho.
+- A mensagem é montada em `frontend/js/components/whatsapp.js`.
+- Pedidos, cupons, endereços e fretes gravados antes dessa mudança continuam no banco, sem uso no site.
 
 ## 10. Estrutura
 
@@ -120,9 +119,9 @@ backend/
   src/config           ambiente, conexão e migrações
   src/routes           rotas da API
   src/controllers      entrada e saída HTTP
-  src/services         regras: carrinho, pedidos, frete, sessões
+  src/services         regras: carrinho, sessões
   src/models           consultas do catálogo
-  src/integrations     CEP e e-mail
+  src/integrations     e-mail
   migrations/          SQL versionado
   scripts/             setup, seed, administrador e banco
   tests/               testes automatizados
@@ -139,15 +138,14 @@ uploads/               imagens enviadas pelo painel
 - [ ] `NODE_ENV=production`, `APP_URL` com `https://` e `TRUST_PROXY` conforme a hospedagem
 - [ ] SMTP configurado
 - [ ] Arquivar ou excluir os produtos marcados como "dado de teste" e cadastrar os reais
-- [ ] Desativar o cupom `TESTE10` e revisar promoções e banners
+- [ ] Revisar promoções e banners
 - [ ] Preencher CNPJ, telefone, WhatsApp, e-mail, endereço e redes em **Configurações** e desligar o aviso de demonstração
-- [ ] Revisar a tabela de frete. Os valores iniciais são exemplos
 - [ ] Submeter a política de privacidade e os termos de uso a um advogado. Os textos são modelos iniciais, e o site não mostra esse aviso aos clientes
 - [ ] Backup do banco e da pasta `uploads/` (ou do disco apontado por `UPLOADS_DIR`)
 
 As imagens de demonstração são ilustrações próprias, em `frontend/assets/images/ilustracoes`, geradas por `npm run illustrations`. Para usar fotos reais, envie-as em **Produtos** e **Banners** no painel.
 
-Os nomes e os preços estão ocultos nas páginas de produtos. Para voltar a mostrá-los, mude `SHOW_NAMES` e `SHOW_PRICES` para `true` em `frontend/js/display.js`. Carrinho, checkout e pedidos sempre mostram o item e o valor. As licenças de fontes e ícones estão em `frontend/assets/LICENCAS.txt`.
+Os nomes e os preços estão ocultos nas páginas de produtos. Para voltar a mostrá-los, mude `SHOW_NAMES` e `SHOW_PRICES` para `true` em `frontend/js/display.js`. A escolha vale também para o carrinho e a mensagem do WhatsApp. As licenças de fontes e ícones estão em `frontend/assets/LICENCAS.txt`.
 
 ## 12. Publicar no Render
 
@@ -164,7 +162,7 @@ O GitHub guarda o código, mas não executa Node.js nem PostgreSQL (o GitHub Pag
 4. Clique em **Apply**. A primeira publicação leva alguns minutos. Em **Logs**, a linha `server.started` indica que o site está no ar.
 5. Abra o endereço `https://modumax-xxxx.onrender.com` mostrado no topo da página do serviço. O painel fica em `/admin`.
 
-Na primeira inicialização, `npm run start:prod` cria as tabelas, grava as configurações e o frete iniciais, o catálogo de demonstração (`SEED_DEMO_DATA=true`) e o administrador. Nas seguintes, aplica só as migrations novas: produtos que você apagar não voltam, e uma senha trocada no painel não é redefinida.
+Na primeira inicialização, `npm run start:prod` cria as tabelas, grava as configurações iniciais, o catálogo de demonstração (`SEED_DEMO_DATA=true`) e o administrador. Nas seguintes, aplica só as migrations novas: produtos que você apagar não voltam, e uma senha trocada no painel não é redefinida.
 
 ### Depois de publicado
 
@@ -199,8 +197,8 @@ O GitHub dá uma cota mensal gratuita de uso do Codespaces para contas pessoais.
 
 O GitHub Pages só publica arquivos estáticos, sem Node.js nem banco. Por isso a loja completa não roda nele. O workflow [`pages.yml`](.github/workflows/pages.yml) publica uma **vitrine**: a cada push no `main`, liga a loja num banco temporário, salva o catálogo em arquivos JSON e publica tudo em `https://<usuário>.github.io/<repositório>/`.
 
-- **Funciona:** layout completo, página inicial, banners, busca, filtros, ordenação, páginas de produto e páginas institucionais.
-- **Não funciona:** carrinho, cadastro, login, checkout e contato. Ao tentar, a vitrine avisa que isso exige a loja completa (Codespaces, seção 13, ou Render, seção 12).
+- **Funciona:** layout completo, página inicial, banners, busca, filtros, ordenação, páginas de produto, páginas institucionais e carrinho com envio ao WhatsApp. O carrinho fica guardado no navegador do visitante.
+- **Não funciona:** conta, formulário de contato e painel, que exigem a loja completa (Codespaces, seção 13, ou Render, seção 12). Os links para eles ficam ocultos.
 - Os produtos mostrados são os de demonstração do seed.
 
 Para ativar, uma única vez: no repositório, abra **Settings > Pages** e, em **Build and deployment > Source**, escolha **GitHub Actions**. Depois rode **Actions > Pages > Run workflow** (ou faça um push).

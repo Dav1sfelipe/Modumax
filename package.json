@@ -2,7 +2,7 @@
   "name": "modumax",
   "version": "1.0.0",
   "private": true,
-  "description": "E-commerce de móveis Modumax: loja, painel administrativo e pagamento na entrega",
+  "description": "E-commerce de móveis Modumax: loja, painel administrativo e carrinho enviado ao WhatsApp",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -20,7 +20,7 @@
     "db:schema": "node backend/scripts/dump-schema.js",
     "illustrations": "node backend/scripts/illustrations.js",
     "admin:create": "node backend/scripts/create-admin.js",
-    "test": "node --test backend/tests/orders.test.js backend/tests/store.test.js backend/tests/admin.test.js"
+    "test": "node --test backend/tests/static-cart.test.js backend/tests/frontend.test.js backend/tests/store.test.js backend/tests/admin.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

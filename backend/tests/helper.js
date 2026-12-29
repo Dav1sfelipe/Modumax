@@ -38,7 +38,6 @@ export async function boot(extraEnv = {}) {
 
   // Base mínima
   await query("INSERT INTO categories (name, slug) VALUES ('Sofás','sofas')");
-  await query("INSERT INTO shipping_rates VALUES ('SP', 5000, 100, 5, true)");
   const product = async ({ price = 100000, stock = 10, name: n = 'Sofá Teste', weight = 10 } = {}) => {
     const sku = crypto.randomUUID().slice(0, 8);
     return one("INSERT INTO products (sku, slug, name, category_id, price_cents, stock, weight_kg) VALUES ($1,$2,$3,1,$4,$5,$6) RETURNING *", [sku, `p-${sku}`, n, price, stock, weight]);
@@ -79,18 +78,5 @@ export async function boot(extraEnv = {}) {
     return c;
   };
 
-  const address = { cep: '01310-100', street: 'Av. Paulista', number: '1', district: 'Bela Vista', city: 'São Paulo', state: 'SP' };
-  const checkoutBody = (total, extra = {}) => ({ checkout_key: crypto.randomUUID(), expected_total_cents: total, customer: { name: 'Ana Teste', phone: '11987654321', cpf: '529.982.247-25' }, address, ...extra });
-  /** Coloca no carrinho e cria o pedido. */
-  const order = async (c, p, quantity = 1) => {
-    const add = await c.post('/api/cart/items', { product_id: p.id, quantity });
-    if (add.status !== 201) throw new Error(JSON.stringify(add.data));
-    const ship = (await c.post('/api/shipping/quote', { cep: address.cep })).data;
-    const r = await c.post('/api/checkout/orders', checkoutBody(add.data.total_cents + ship.cents));
-    if (r.status !== 201) throw new Error(JSON.stringify(r.data));
-    return r.data.order;
-  };
-
-  const stockOf = async (id) => (await one('SELECT stock FROM products WHERE id = $1', [id])).stock;
-  return { url, client, customer, admin, product, order, address, checkoutBody, stockOf, one, many, query };
+  return { url, client, customer, admin, product, one, many, query };
 }

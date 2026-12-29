@@ -4,7 +4,7 @@ import path from 'node:path';
 import { env } from '../config/env.js';
 import { many, one, query, transaction } from '../config/db.js';
 import { checkPassword, createSession, destroySession, hashPassword } from '../services/sessions.js';
-import { cancelOrder, getOrder, recordHistory, setPaid } from '../services/orders.js';
+import { cartLines } from '../services/cart.js';
 import { AppError, notFound, slugify } from '../utils/index.js';
 import { logger } from '../utils/logger.js';
 
@@ -39,75 +39,18 @@ export async function changePassword(req, res) {
 }
 
 // ───────────── Dashboard ─────────────
-export async function dashboard(req, res) {
-  const { days } = req.valid.query;
-  const [totals, series, top, lowStock, recent] = await Promise.all([
+export async function dashboard(_req, res) {
+  const [{ whatsapp, ...totals }, lowStock, latest] = await Promise.all([
     one(`SELECT
-      (SELECT count(*) FROM orders WHERE status = 'confirmed') AS orders,
-      (SELECT COALESCE(sum(total_cents), 0)::bigint FROM orders WHERE status = 'confirmed' AND paid_at IS NOT NULL) AS received_cents,
-      (SELECT COALESCE(sum(total_cents), 0)::bigint FROM orders WHERE status = 'confirmed' AND paid_at IS NULL) AS receivable_cents,
-      (SELECT count(*) FROM orders WHERE status = 'cancelled') AS cancelled,
-      (SELECT count(*) FROM orders WHERE fulfillment_status = 'awaiting_processing') AS to_process,
-      (SELECT count(*) FROM orders WHERE fulfillment_status IN ('preparing','shipped','in_transit')) AS in_progress,
       (SELECT count(*) FROM products WHERE status <> 'archived') AS products,
       (SELECT count(*) FROM product_catalog WHERE status = 'active' AND stock <= low_stock_threshold) AS low_stock,
-      (SELECT count(*) FROM users WHERE anonymized_at IS NULL) AS customers`),
-    many(`SELECT to_char(d, 'YYYY-MM-DD') AS day, count(o.id) AS sales, COALESCE(sum(o.total_cents), 0)::bigint AS revenue_cents
-      FROM generate_series((now() AT TIME ZONE 'America/Sao_Paulo')::date - ($1::int - 1), (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') d
-      LEFT JOIN orders o ON o.status = 'confirmed' AND (o.created_at AT TIME ZONE 'America/Sao_Paulo')::date = d::date GROUP BY d ORDER BY d`, [days]),
-    many(`SELECT oi.product_name AS name, sum(oi.quantity)::int AS quantity, sum(oi.quantity * oi.unit_price_cents)::bigint AS revenue_cents
-      FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.status = 'confirmed' AND o.created_at > now() - make_interval(days => $1)
-      GROUP BY oi.product_name ORDER BY quantity DESC, revenue_cents DESC LIMIT 5`, [days]),
+      (SELECT count(*) FROM contact_messages WHERE handled_at IS NULL) AS new_messages,
+      (SELECT count(*) FROM users WHERE anonymized_at IS NULL) AS customers,
+      (SELECT value FROM store_settings WHERE key = 'whatsapp') AS whatsapp`),
     many("SELECT id, name, stock, low_stock_threshold, image_url FROM product_catalog WHERE status = 'active' AND stock <= low_stock_threshold ORDER BY stock, name LIMIT 6"),
-    many("SELECT id, customer_name, total_cents, created_at, paid_at, fulfillment_status FROM orders WHERE status = 'confirmed' ORDER BY created_at DESC LIMIT 6"),
+    many('SELECT id, name, subject, created_at FROM contact_messages WHERE handled_at IS NULL ORDER BY created_at DESC LIMIT 6'),
   ]);
-  res.json({ totals, series, top_products: top, low_stock: lowStock, recent_sales: recent });
-}
-
-// ───────────── Pedidos ─────────────
-const VIEW = { active: "o.status = 'confirmed'", receivable: "o.status = 'confirmed' AND o.paid_at IS NULL", cancelled: "o.status = 'cancelled'", all: 'true' };
-export async function orders(req, res) {
-  const { q, view, fulfillment_status, from, to, page } = req.valid.query;
-  const where = [VIEW[view]];
-  const params = [];
-  const add = (sql, v) => { params.push(v); where.push(sql.replaceAll('?', `$${params.length}`)); };
-  if (q) {
-    if (/^#?\d{1,12}$/.test(q)) add('o.id = ?::bigint', q.replace('#', ''));
-    else add("(o.customer_name ILIKE ? OR o.customer_email ILIKE ?)", like(q));
-  }
-  if (fulfillment_status) add('o.fulfillment_status = ?', fulfillment_status);
-  if (from) add("o.created_at >= (?::date::timestamp AT TIME ZONE 'America/Sao_Paulo')", from);
-  if (to) add("o.created_at < ((?::date + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo')", to);
-  const rows = await many(`SELECT o.id, o.customer_name, o.customer_email, o.created_at, o.paid_at, o.total_cents, o.status, o.fulfillment_status, count(*) OVER () AS full_count
-    FROM orders o WHERE ${where.join(' AND ')} ORDER BY o.created_at DESC, o.id DESC LIMIT ${PER_PAGE} OFFSET $${params.length + 1}`, [...params, (page - 1) * PER_PAGE]);
-  res.json(paged(rows, page));
-}
-const sendOrder = async (res, id) => res.json({ order: await getOrder(id, { admin: true }) });
-export const order = (req, res) => sendOrder(res, req.valid.params.id);
-
-export async function updateFulfillment(req, res) {
-  const { id } = req.valid.params;
-  const { fulfillment_status: next, tracking_code, note } = req.valid.body;
-  await transaction(async (db) => {
-    const o = await one('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id], db);
-    if (!o) throw notFound('Pedido');
-    if (o.status === 'cancelled') throw new AppError(409, 'ORDER_CLOSED', 'Este pedido foi cancelado.');
-    await query('UPDATE orders SET fulfillment_status = $2, tracking_code = $3 WHERE id = $1', [id, next, tracking_code || null], db);
-    if (o.fulfillment_status !== next || note) await recordHistory(db, id, 'fulfillment', o.fulfillment_status, next, 'admin', { adminId: req.admin.id, note: note || null });
-  });
-  await audit(req, 'fulfillment', 'order', id, { status: next });
-  await sendOrder(res, id);
-}
-export async function markPaid(req, res) {
-  const { id } = req.valid.params;
-  await setPaid(id, req.valid.body.received, req.admin.id);
-  await audit(req, 'payment', 'order', id, req.valid.body);
-  await sendOrder(res, id);
-}
-export async function cancel(req, res) {
-  await cancelOrder(req.valid.params.id, { source: 'admin', adminId: req.admin.id, note: 'Cancelado pela loja' });
-  await audit(req, 'cancel', 'order', req.valid.params.id);
-  await sendOrder(res, req.valid.params.id);
+  res.json({ totals, whatsapp: Boolean(whatsapp), low_stock: lowStock, messages: latest });
 }
 
 // ───────────── Produtos ─────────────
@@ -239,7 +182,7 @@ export async function upload(req, res) {
   res.status(201).json({ urls });
 }
 
-// ───────────── Cadastros simples (categorias, promoções, banners, cupons) ─────────────
+// ───────────── Cadastros simples (categorias, promoções, banners) ─────────────
 const RESOURCES = {
   categories: { fields: ['name', 'icon', 'sort_order', 'active'], list: 'SELECT c.*, (SELECT count(*) FROM products WHERE category_id = c.id) AS product_count FROM categories c ORDER BY sort_order, name' },
   promotions: {
@@ -251,10 +194,6 @@ const RESOURCES = {
   banners: {
     fields: ['image_url', 'title', 'subtitle', 'promo_text', 'button_label', 'link_url', 'sort_order', 'active', 'starts_at', 'ends_at'],
     list: 'SELECT *, (active AND (starts_at IS NULL OR starts_at <= now()) AND (ends_at IS NULL OR ends_at > now())) AS running FROM banners ORDER BY sort_order, id',
-  },
-  coupons: {
-    fields: ['code', 'discount_type', 'discount_value', 'min_subtotal_cents', 'max_uses', 'starts_at', 'ends_at', 'active'],
-    list: "SELECT c.*, (SELECT count(*) FROM orders WHERE coupon_id = c.id AND status = 'confirmed') AS used FROM coupons c ORDER BY active DESC, created_at DESC",
   },
 };
 export const resource = (table) => {
@@ -288,21 +227,18 @@ export const resource = (table) => {
 // ───────────── Clientes e mensagens ─────────────
 export async function customers(req, res) {
   const { q, page } = req.valid.query;
-  const rows = await many(`SELECT u.id, u.name, u.email, u.phone, u.created_at, count(o.id) FILTER (WHERE o.status = 'confirmed') AS purchases,
-      COALESCE(sum(o.total_cents) FILTER (WHERE o.status = 'confirmed'), 0)::bigint AS spent_cents, max(o.created_at) FILTER (WHERE o.status = 'confirmed') AS last_purchase, count(*) OVER () AS full_count
-    FROM users u LEFT JOIN orders o ON o.user_id = u.id WHERE u.anonymized_at IS NULL AND ($1::text IS NULL OR u.name ILIKE $1 OR u.email ILIKE $1)
-    GROUP BY u.id ORDER BY u.created_at DESC, u.id DESC LIMIT ${PER_PAGE} OFFSET $2`, [q ? like(q) : null, (page - 1) * PER_PAGE]);
+  const rows = await many(`SELECT u.id, u.name, u.email, u.phone, u.created_at, count(*) OVER () AS full_count,
+      (SELECT COALESCE(sum(ci.quantity), 0)::int FROM carts c JOIN cart_items ci ON ci.cart_id = c.id WHERE c.user_id = u.id) AS cart_items
+    FROM users u WHERE u.anonymized_at IS NULL AND ($1::text IS NULL OR u.name ILIKE $1 OR u.email ILIKE $1)
+    ORDER BY u.created_at DESC, u.id DESC LIMIT ${PER_PAGE} OFFSET $2`, [q ? like(q) : null, (page - 1) * PER_PAGE]);
   res.json(paged(rows, page));
 }
 export async function customer(req, res) {
   const { id } = req.valid.params;
-  const user = await one('SELECT id, name, email, phone, cpf, marketing_opt_in, created_at FROM users WHERE id = $1', [id]);
+  const user = await one('SELECT id, name, email, phone, marketing_opt_in, created_at FROM users WHERE id = $1', [id]);
   if (!user) throw notFound('Cliente');
-  const [addresses, list] = await Promise.all([
-    many('SELECT * FROM addresses WHERE user_id = $1 ORDER BY is_default DESC, id', [id]),
-    many('SELECT id, created_at, paid_at, total_cents, status, fulfillment_status FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 200', [id]),
-  ]);
-  res.json({ customer: { ...user, addresses, orders: list } });
+  const cart = await one('SELECT id FROM carts WHERE user_id = $1', [id]);
+  res.json({ customer: { ...user, cart: await cartLines(cart?.id) } });
 }
 export const messages = async (_req, res) => res.json({ items: await many('SELECT * FROM contact_messages ORDER BY handled_at IS NOT NULL, created_at DESC LIMIT 200') });
 export async function handleMessage(req, res) {
@@ -310,21 +246,13 @@ export async function handleMessage(req, res) {
   res.json({ ok: true });
 }
 
-// ───────────── Configurações, frete e equipe ─────────────
+// ───────────── Configurações e equipe ─────────────
 export const settings = async (_req, res) => res.json({
   settings: Object.fromEntries((await many('SELECT key, value FROM store_settings')).map((s) => [s.key, s.value])),
-  shipping: await many('SELECT * FROM shipping_rates ORDER BY state'),
 });
 export async function saveSettings(req, res) {
   for (const [key, value] of Object.entries(req.valid.body)) await query('INSERT INTO store_settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()', [key, String(value)]);
   await audit(req, 'update', 'settings', null, { keys: Object.keys(req.valid.body) });
-  await settings(req, res);
-}
-export async function saveShipping(req, res) {
-  await transaction(async (db) => {
-    for (const r of req.valid.body.rates) await query('INSERT INTO shipping_rates (state, base_cents, per_kg_cents, days, active) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (state) DO UPDATE SET base_cents = $2, per_kg_cents = $3, days = $4, active = $5', [r.state, r.base_cents, r.per_kg_cents, r.days, r.active], db);
-  });
-  await audit(req, 'update', 'shipping_rates', null);
   await settings(req, res);
 }
 

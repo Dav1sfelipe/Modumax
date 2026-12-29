@@ -25,7 +25,7 @@ export async function mergeGuestCart(req, res, userId) {
   await transaction(async (db) => {
     const guest = await one('SELECT * FROM carts WHERE token_hash = $1 FOR UPDATE', [sha256(token)], db);
     if (!guest) return;
-    const mine = await one('INSERT INTO carts (user_id, coupon_id) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET coupon_id = COALESCE(carts.coupon_id, EXCLUDED.coupon_id) RETURNING id', [userId, guest.coupon_id], db);
+    const mine = await one('INSERT INTO carts (user_id) VALUES ($1) ON CONFLICT (user_id) DO UPDATE SET updated_at = now() RETURNING id', [userId], db);
     await query(`INSERT INTO cart_items (cart_id, product_id, variant_id, quantity)
                  SELECT $1, product_id, variant_id, quantity FROM cart_items WHERE cart_id = $2
                  ON CONFLICT (cart_id, product_id, variant_id) DO UPDATE SET quantity = GREATEST(cart_items.quantity, EXCLUDED.quantity)`, [mine.id, guest.id], db);
@@ -36,33 +36,16 @@ export async function mergeGuestCart(req, res, userId) {
 
 const AVAILABLE = 'COALESCE(v.stock, p.stock)';
 
-export async function cartLines(cartId, db) {
+export async function cartLines(cartId) {
   if (!cartId) return [];
-  return many(`SELECT ci.id, ci.product_id, ci.variant_id, ci.quantity, p.name, p.slug, p.sku, c.image_url, p.weight_kg,
+  return many(`SELECT ci.id, ci.product_id, ci.variant_id, ci.quantity, p.name, p.short_description, c.category_name, p.slug, p.sku, c.image_url,
       v.name AS variant_name, v.color_hex,
       c.price_cents + COALESCE(v.price_delta_cents, 0) AS original_price_cents,
       c.effective_price_cents + COALESCE(v.price_delta_cents, 0) AS unit_price_cents,
       CASE WHEN c.visible AND (ci.variant_id IS NULL OR v.active) AND (ci.variant_id IS NOT NULL OR NOT c.has_variants) THEN ${AVAILABLE} ELSE 0 END AS available
     FROM cart_items ci JOIN products p ON p.id = ci.product_id JOIN product_catalog c ON c.id = p.id
     LEFT JOIN product_variants v ON v.id = ci.variant_id
-    WHERE ci.cart_id = $1 ORDER BY ci.created_at, ci.id`, [cartId], db);
-}
-
-/** Avalia o cupom. `lock` serializa o limite de usos durante a criação do pedido. */
-export async function evaluateCoupon(couponId, subtotal, { db, lock = false } = {}) {
-  const c = couponId && await one(`SELECT * FROM coupons WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [couponId], db);
-  if (!c) return null;
-  const now = Date.now();
-  const fail = (message) => ({ code: c.code, valid: false, message, discount_cents: 0 });
-  if (!c.active || (c.starts_at && c.starts_at > now) || (c.ends_at && c.ends_at <= now)) return fail('Este cupom não está mais disponível.');
-  if (subtotal < c.min_subtotal_cents) return fail(`Cupom válido para compras a partir de ${(c.min_subtotal_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}.`);
-  if (c.max_uses) {
-    const { used } = await one(`SELECT count(*) AS used FROM orders WHERE coupon_id = $1 AND status = 'confirmed'`, [c.id], db);
-    if (used >= c.max_uses) return fail('Este cupom já atingiu o limite de usos.');
-  }
-  const raw = c.discount_type === 'percent' ? Math.round((subtotal * c.discount_value) / 100) : c.discount_value;
-  // O pedido precisa ter um valor mínimo a pagar.
-  return { code: c.code, valid: true, message: '', discount_cents: Math.max(Math.min(raw, subtotal - 100), 0) };
+    WHERE ci.cart_id = $1 ORDER BY ci.created_at, ci.id`, [cartId]);
 }
 
 export async function summarize(cart) {
@@ -72,17 +55,10 @@ export async function summarize(cart) {
     line_total_cents: l.unit_price_cents * l.quantity,
     issue: l.available === 0 ? 'Produto indisponível no momento.' : l.available < l.quantity ? `Restam apenas ${l.available} em estoque.` : null,
   }));
-  const subtotal = items.reduce((s, i) => s + i.line_total_cents, 0);
-  const coupon = items.length ? await evaluateCoupon(cart?.coupon_id, subtotal) : null;
-  const discount = coupon?.discount_cents ?? 0;
   return {
     items,
     count: items.reduce((s, i) => s + i.quantity, 0),
-    subtotal_cents: subtotal,
-    discount_cents: discount,
-    total_cents: subtotal - discount,
-    weight_kg: items.reduce((s, i) => s + i.weight_kg * i.quantity, 0),
-    coupon,
+    total_cents: items.reduce((s, i) => s + i.line_total_cents, 0),
     has_issues: items.some((i) => i.issue),
   };
 }
@@ -123,21 +99,4 @@ export async function removeItem(req, res, itemId) {
   const cart = await resolveCart(req, res);
   if (cart) await query('DELETE FROM cart_items WHERE id = $1 AND cart_id = $2', [itemId, cart.id]);
   return summarize(cart);
-}
-
-export async function applyCoupon(req, res, code) {
-  const cart = await resolveCart(req, res);
-  const { subtotal_cents, items } = await summarize(cart);
-  if (!items.length) throw new AppError(422, 'EMPTY_CART', 'Seu carrinho está vazio.');
-  const coupon = await one('SELECT id FROM coupons WHERE code = $1', [code.toUpperCase()]);
-  const result = await evaluateCoupon(coupon?.id, subtotal_cents);
-  if (!result?.valid) throw new AppError(422, 'COUPON_INVALID', result?.message || 'Cupom inválido.');
-  await query('UPDATE carts SET coupon_id = $1 WHERE id = $2', [coupon.id, cart.id]);
-  return summarize({ ...cart, coupon_id: coupon.id });
-}
-
-export async function removeCoupon(req, res) {
-  const cart = await resolveCart(req, res);
-  if (cart) await query('UPDATE carts SET coupon_id = NULL WHERE id = $1', [cart.id]);
-  return summarize(cart && { ...cart, coupon_id: null });
 }

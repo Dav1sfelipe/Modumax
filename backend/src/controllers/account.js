@@ -3,8 +3,7 @@ import { many, one, query, transaction } from '../config/db.js';
 import { sendMail } from '../integrations/mailer.js';
 import { mergeGuestCart } from '../services/cart.js';
 import { checkPassword, createSession, destroySession, hashPassword } from '../services/sessions.js';
-import { getOrder, listUserOrders } from '../services/orders.js';
-import { AppError, notFound, randomToken, sha256 } from '../utils/index.js';
+import { AppError, randomToken, sha256 } from '../utils/index.js';
 import { logger } from '../utils/logger.js';
 
 const PROFILE = 'id, name, email, phone, cpf, marketing_opt_in, created_at';
@@ -13,8 +12,8 @@ const PROFILE = 'id, name, email, phone, cpf, marketing_opt_in, created_at';
 export async function register(req, res) {
   const b = req.valid.body;
   const hash = await hashPassword(b.password);
-  const user = await one(`INSERT INTO users (name, email, phone, cpf, password_hash, terms_accepted_at, marketing_opt_in)
-    VALUES ($1,$2,$3,$4,$5,now(),$6) ON CONFLICT (lower(email)) DO NOTHING RETURNING ${PROFILE}`, [b.name, b.email, b.phone, b.cpf || null, hash, b.marketing_opt_in]);
+  const user = await one(`INSERT INTO users (name, email, phone, password_hash, terms_accepted_at, marketing_opt_in)
+    VALUES ($1,$2,$3,$4,now(),$5) ON CONFLICT (lower(email)) DO NOTHING RETURNING ${PROFILE}`, [b.name, b.email, b.phone, hash, b.marketing_opt_in]);
   if (!user) throw new AppError(409, 'EMAIL_TAKEN', 'Já existe uma conta com este e-mail. Entre ou recupere sua senha.', { fields: { email: 'E-mail já cadastrado.' } });
   await createSession(res, 'user', user.id);
   await mergeGuestCart(req, res, user.id);
@@ -64,10 +63,10 @@ export async function resetPassword(req, res) {
   res.json({ ok: true });
 }
 
-// ───────────── Perfil e endereços ─────────────
+// ───────────── Perfil ─────────────
 export async function updateProfile(req, res) {
-  const { name, phone, cpf, marketing_opt_in } = req.valid.body;
-  res.json({ user: await one(`UPDATE users SET name = $2, phone = $3, cpf = $4, marketing_opt_in = $5 WHERE id = $1 RETURNING ${PROFILE}`, [req.user.id, name, phone, cpf || null, marketing_opt_in]) });
+  const { name, phone, marketing_opt_in } = req.valid.body;
+  res.json({ user: await one(`UPDATE users SET name = $2, phone = $3, marketing_opt_in = $4 WHERE id = $1 RETURNING ${PROFILE}`, [req.user.id, name, phone, marketing_opt_in]) });
 }
 
 async function confirmPassword(userId, password) {
@@ -83,54 +82,23 @@ export async function changePassword(req, res) {
   res.json({ ok: true });
 }
 
-export const addresses = async (req, res) => res.json({ addresses: await many('SELECT * FROM addresses WHERE user_id = $1 ORDER BY is_default DESC, id', [req.user.id]) });
-
-export async function saveAddress(req, res) {
-  const a = req.valid.body;
-  const addressId = req.valid.params?.id;
-  const saved = await transaction(async (db) => {
-    await query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id], db);
-    const { n } = await one('SELECT count(*) AS n FROM addresses WHERE user_id = $1', [req.user.id], db);
-    if (!addressId && n >= 20) throw new AppError(422, 'LIMIT', 'Limite de 20 endereços atingido.');
-    const isDefault = a.is_default || (!addressId && n === 0);
-    if (isDefault) await query('UPDATE addresses SET is_default = false WHERE user_id = $1 AND is_default', [req.user.id], db);
-    const values = [req.user.id, a.label || 'Casa', a.cep, a.street, a.number, a.complement || null, a.district, a.city, a.state, isDefault];
-    return addressId
-      ? one('UPDATE addresses SET label=$2, cep=$3, street=$4, number=$5, complement=$6, district=$7, city=$8, state=$9, is_default = $10 WHERE user_id = $1 AND id = $11 RETURNING *', [...values, addressId], db)
-      : one('INSERT INTO addresses (user_id, label, cep, street, number, complement, district, city, state, is_default) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *', values, db);
-  });
-  if (!saved) throw notFound('Endereço');
-  res.status(addressId ? 200 : 201).json({ address: saved });
-}
-
-export async function deleteAddress(req, res) {
-  await query('DELETE FROM addresses WHERE id = $1 AND user_id = $2', [req.valid.params.id, req.user.id]);
-  res.json({ ok: true });
-}
-
-export const orders = async (req, res) => res.json({ orders: await listUserOrders(req.user.id) });
-
 // ───────────── LGPD ─────────────
 export async function exportData(req, res) {
   const id = req.user.id;
-  const [profile, userAddresses, list] = await Promise.all([
+  const [profile, userAddresses, orders, cart] = await Promise.all([
     one(`SELECT ${PROFILE}, terms_accepted_at FROM users WHERE id = $1`, [id]),
     many('SELECT label, cep, street, number, complement, district, city, state FROM addresses WHERE user_id = $1', [id]),
-    many('SELECT id FROM orders WHERE user_id = $1 ORDER BY id', [id]),
+    many('SELECT * FROM orders WHERE user_id = $1 ORDER BY id', [id]),
+    many('SELECT p.name, p.sku, v.name AS variant_name, ci.quantity FROM carts c JOIN cart_items ci ON ci.cart_id = c.id JOIN products p ON p.id = ci.product_id LEFT JOIN product_variants v ON v.id = ci.variant_id WHERE c.user_id = $1', [id]),
   ]);
-  const full = [];
-  for (const o of list) full.push(await getOrder(o.id, { userId: id }));
   res.setHeader('content-disposition', 'attachment; filename="meus-dados-modumax.json"');
-  res.json({ gerado_em: new Date(), perfil: profile, enderecos: userAddresses, pedidos: full });
+  res.json({ gerado_em: new Date(), perfil: profile, carrinho: cart, enderecos: userAddresses, pedidos: orders });
 }
 
-/** Elimina a conta. Compras entregues são mantidas pela obrigação fiscal; pedidos cancelados são anonimizados. */
+/** Elimina a conta. Pedidos antigos, de quando o site vendia, são mantidos se confirmados e anonimizados se cancelados. */
 export async function deleteAccount(req, res) {
   const id = req.user.id;
   await confirmPassword(id, req.valid.body.current_password);
-  if (await one("SELECT 1 FROM orders WHERE user_id = $1 AND status = 'confirmed' AND fulfillment_status <> 'delivered' LIMIT 1", [id])) {
-    throw new AppError(409, 'ORDERS_OPEN', 'Você tem pedidos em andamento. A conta pode ser excluída depois da entrega.');
-  }
   await transaction(async (db) => {
     await query(`UPDATE users SET name = 'Conta excluída', email = 'excluido-' || id || '@anonimo.invalid', phone = NULL, cpf = NULL, password_hash = '-',
       marketing_opt_in = false, anonymized_at = now() WHERE id = $1`, [id], db);

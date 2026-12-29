@@ -513,6 +513,12 @@ LEFT JOIN LATERAL (
 LEFT JOIN LATERAL (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) img ON true
 LEFT JOIN LATERAL (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id OFFSET 1 LIMIT 1) img2 ON true;
 
+-- ═════ 005_whatsapp_cart.sql ═════
+-- O carrinho passou a ser enviado ao WhatsApp da loja. O número de exemplo do seed poderia ser de um desconhecido:
+-- ele é limpo aqui, e um número já trocado pela loja não é alterado.
+UPDATE store_settings SET value = '', updated_at = now() WHERE key = 'whatsapp' AND value = '5511987654321';
+-- Compras, frete e cupons saíram do site. Os registros antigos (orders, coupons, addresses, shipping_rates) ficam guardados, sem uso.
+
 CREATE TABLE schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());
-INSERT INTO schema_migrations (name) VALUES ('001_initial_schema.sql'), ('002_catalog_views.sql'), ('003_demo_illustrations.sql'), ('004_pay_on_delivery.sql');
+INSERT INTO schema_migrations (name) VALUES ('001_initial_schema.sql'), ('002_catalog_views.sql'), ('003_demo_illustrations.sql'), ('004_pay_on_delivery.sql'), ('005_whatsapp_cart.sql');
 COMMIT;

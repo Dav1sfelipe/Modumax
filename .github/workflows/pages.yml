@@ -1,7 +1,7 @@
 # Vitrine estática no GitHub Pages: https://<usuário>.github.io/<repositório>/
 # O Pages não executa Node.js nem PostgreSQL. Este workflow liga a loja real num banco temporário,
 # salva o catálogo público em arquivos JSON (backend/scripts/build-pages.js) e publica o resultado.
-# Na vitrine dá para navegar e filtrar produtos; carrinho, conta e compras exigem a loja completa (README, seção 14).
+# Na vitrine dá para navegar, montar o carrinho e enviá-lo ao WhatsApp; conta e painel exigem a loja completa (README, seção 14).
 # Requisito único: Settings > Pages > Build and deployment > Source = "GitHub Actions".
 name: Pages
 

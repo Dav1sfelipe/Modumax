@@ -23,7 +23,7 @@ export class ApiError extends Error {
   constructor(status, { code = 'NETWORK', message, ...rest } = {}) { super(message || 'Sem conexão com a loja. Verifique sua internet e tente de novo.'); Object.assign(this, { status, code, ...rest }); }
 }
 async function request(method, path, body) {
-  if (isStatic) return (await import('./static-api.js')).staticRequest(method, path, STATIC_BASE, ApiError);
+  if (isStatic) return (await import('./static-api.js')).staticRequest(method, path, STATIC_BASE, ApiError, body);
   const form = body instanceof FormData;
   let res;
   try {
@@ -57,7 +57,6 @@ export const masks = {
   money: (v) => { const d = digits(v).replace(/^0+/, ''); return d ? (Number(d) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''; },
 };
 export const toCents = (v) => Number(digits(v)) || 0;
-export const STATES = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
 
 /** Pede ao Unsplash a largura certa; imagens próprias passam direto. */
 export const img = (url, w = 600, h) => {
@@ -73,13 +72,7 @@ document.addEventListener('error', (ev) => {
   if (el instanceof HTMLImageElement && !el.dataset.failed) { el.dataset.failed = '1'; el.removeAttribute('srcset'); el.src = '/assets/images/sem-foto.svg'; }
 }, true);
 
-/** O pagamento é pessoal, na entrega: a equipe só registra se já recebeu. */
-export const PAYMENT = { pending: ['A pagar na entrega', 'warn'], received: ['Pago', 'ok'] };
-export const paidKey = (o) => (o.paid_at ? 'received' : 'pending');
-export const FULFILLMENT = {
-  awaiting_processing: ['Pedido recebido', 'warn'], preparing: ['Em preparação', 'info'], shipped: ['Enviado', 'info'],
-  in_transit: ['Em transporte', 'info'], delivered: ['Entregue', 'ok'], cancelled: ['Cancelado', ''],
-};
+
 export const pill = (map, key) => html`<span class="pill ${map[key]?.[1] ?? ''}">${map[key]?.[0] ?? key}</span>`;
 
 // ───────────── Avisos ─────────────
