@@ -15,7 +15,7 @@ function renderHeader() {
   const search = (id) => html`<form class="search" action="/produtos" role="search"><label class="sr-only" for="${id}">Pesquisar móveis</label><input id="${id}" type="search" name="q" value="${q}" placeholder="Pesquisar móveis" maxlength="80"><button type="submit" aria-label="Pesquisar">${icon('search')}</button></form>`;
   mount($('#site-header'), html`
     <div class="topbar"><div class="container">
-      <ul>${store.ships_nationwide && html`<li>${icon('truck')}Entrega para todo o Brasil</li>`}<li>${icon('shield-check')}Compra segura</li><li class="wide">${icon('headphones')}Atendimento especializado</li></ul>
+      <ul>${store.ships_nationwide && html`<li>${icon('truck')}Entrega para todo o Brasil</li>`}<li>${icon('banknote')}Pague só na entrega</li>${store.hours && html`<li class="wide">${icon('clock')}${store.hours}</li>`}</ul>
       <a href="${account[0]}">${icon('user')}${account[1]}</a>
     </div></div>
     <div class="container header-row">
@@ -58,19 +58,19 @@ function renderFooter() {
   const social = ['instagram', 'facebook', 'youtube', 'tiktok'].filter((k) => s[k]);
   const label = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', tiktok: 'TikTok' };
   mount($('#site-footer'), html`
-    ${s.demo_mode === 'true' && html`<p class="demo-note">${icon('info')}Loja em demonstração: produtos e contatos são dados de teste.</p>`}
+    ${s.demo_mode === 'true' && !isStatic && html`<p class="demo-note">${icon('info')}Loja em demonstração: produtos e contatos são dados de teste.</p>`}
     <div class="container footer-grid">
-      <div>${logo()}<p>${s.company_name}${s.cnpj && html`<br>CNPJ ${s.cnpj}`}</p></div>
+      <div>${logo()}<p class="footer-about">Sofás, camas, mesas e armários com medidas completas, entrega com prazo pelo CEP e pagamento só na hora de receber.</p><p>${s.company_name}${s.cnpj && html`<br>CNPJ ${s.cnpj}`}</p></div>
       <nav aria-label="Links rápidos"><h2>Links rápidos</h2>${[...NAV, ...NAV_END, ['/conta', 'Minha conta']].map(([h, l]) => html`<a href="${h}">${l}</a>`)}</nav>
       <div><h2>Contato</h2>
         ${s.phone && html`<a href="tel:+55${digits(s.phone)}">${icon('phone')}${s.phone}</a>`}
         ${s.whatsapp && html`<a href="https://wa.me/${s.whatsapp}" target="_blank" rel="noopener">${icon('whatsapp')}WhatsApp</a>`}
         ${s.email && html`<a href="mailto:${s.email}">${icon('mail')}${s.email}</a>`}
-        ${s.address && html`<p>${icon('map-pin')}${s.address}</p>`}</div>
+        ${s.address && html`<p>${icon('map-pin')}${s.address}</p>`}${s.hours && html`<p>${icon('clock')}${s.hours}</p>`}</div>
       <div>${social.length > 0 && html`<h2>Siga-nos</h2><div class="social">${social.map((k) => html`<a class="icon-btn" href="${s[k]}" target="_blank" rel="noopener" aria-label="${label[k]}">${icon(k)}</a>`)}</div>`}
         <h2>Informações</h2><a href="/privacidade">Política de privacidade</a><a href="/termos">Termos de uso</a></div>
     </div>
-    <div class="container footer-end"><p>© ${new Date().getFullYear()} Modumax. Todos os direitos reservados.</p></div>`);
+    <div class="container footer-end"><p>© ${new Date().getFullYear()} Modumax. Todos os direitos reservados.</p><p>${icon('banknote')}Pagamento pessoalmente, na entrega</p></div>`);
   $$('[data-store]').forEach((el) => { el.textContent = s[el.dataset.store] || el.textContent; });
   $$('[data-store-mail]').forEach((el) => { el.textContent = s.email; el.href = `mailto:${s.email}`; });
 }
@@ -117,7 +117,7 @@ function buildDrawer() {
   onCart((c) => mount($('.drawer-body', d), c.items.length ? html`<ul class="cart-list">${c.items.map(cartItem)}</ul>
     <div class="drawer-foot"><p class="total"><span>Subtotal</span><strong class="tnum">${money(c.total_cents)}</strong></p>
       ${c.discount_cents > 0 && html`<p class="muted">Cupom ${c.coupon.code}: ${money(c.discount_cents)} de desconto já aplicado.</p>`}
-      <a class="btn btn-primary btn-block" href="/checkout">Finalizar compra ${icon('arrow-right')}</a><a class="btn btn-soft btn-block" href="/carrinho">Ver carrinho</a></div>`
+      <a class="btn btn-primary btn-block" href="/checkout">Finalizar pedido ${icon('arrow-right')}</a><a class="btn btn-soft btn-block" href="/carrinho">Ver carrinho</a></div>`
     : html`<div class="empty-state">${icon('cat-sofas')}<h3>Seu carrinho está vazio</h3><p>Escolha um móvel para começar.</p><a class="btn btn-primary" href="/produtos">Ver produtos</a></div>`));
 }
 export const openCart = () => { const d = $('.drawer-right'); if (!d.open) d.showModal(); };
@@ -147,7 +147,7 @@ export async function start() {
     const [info, me, cart] = await Promise.all([api.get('/store'), api.get('/auth/me'), api.get('/cart')]);
     Object.assign(session, { store: info.store, categories: info.categories, user: me.user });
     renderHeader();
-    if (isStatic) $('header')?.insertAdjacentHTML('beforebegin', String(html`<p class="demo-note static-note">${icon('info')}Vitrine no GitHub Pages: navegue pelos produtos à vontade. Carrinho, conta e compras funcionam só na loja completa, com servidor.</p>`));
+    if (isStatic) $('header')?.insertAdjacentHTML('beforebegin', String(html`<p class="demo-note static-note">${icon('info')}Versão de demonstração: navegue pelos produtos. Carrinho, conta e pedidos funcionam só na loja completa.</p>`));
     renderFooter();
     buildDrawer();
     setCart(cart);

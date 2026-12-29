@@ -124,19 +124,18 @@ export async function exportData(req, res) {
   res.json({ gerado_em: new Date(), perfil: profile, enderecos: userAddresses, pedidos: full });
 }
 
-/** Elimina a conta. Pedidos pagos são mantidos pela obrigação fiscal; tentativas não pagas são anonimizadas. */
+/** Elimina a conta. Compras entregues são mantidas pela obrigação fiscal; pedidos cancelados são anonimizados. */
 export async function deleteAccount(req, res) {
   const id = req.user.id;
   await confirmPassword(id, req.valid.body.current_password);
-  if (await one("SELECT 1 FROM orders WHERE user_id = $1 AND (payment_status = 'awaiting_payment' OR (status = 'confirmed' AND fulfillment_status NOT IN ('delivered','cancelled'))) LIMIT 1", [id])) {
+  if (await one("SELECT 1 FROM orders WHERE user_id = $1 AND status = 'confirmed' AND fulfillment_status <> 'delivered' LIMIT 1", [id])) {
     throw new AppError(409, 'ORDERS_OPEN', 'Você tem pedidos em andamento. A conta pode ser excluída depois da entrega.');
   }
   await transaction(async (db) => {
     await query(`UPDATE users SET name = 'Conta excluída', email = 'excluido-' || id || '@anonimo.invalid', phone = NULL, cpf = NULL, password_hash = '-',
       marketing_opt_in = false, anonymized_at = now() WHERE id = $1`, [id], db);
-    await query(`UPDATE orders SET status = 'cancelled', payment_status = CASE WHEN payment_status IN ('pending','rejected') THEN 'cancelled' ELSE payment_status END,
-      reserved_until = NULL, customer_name = 'Anonimizado', customer_email = 'anonimo@anonimo.invalid', customer_phone = '-', customer_cpf = '00000000000',
-      ship_street = '-', ship_number = '-', ship_complement = NULL, ship_district = '-' WHERE user_id = $1 AND paid_at IS NULL`, [id], db);
+    await query(`UPDATE orders SET customer_name = 'Anonimizado', customer_email = 'anonimo@anonimo.invalid', customer_phone = '-', customer_cpf = '00000000000',
+      ship_street = '-', ship_number = '-', ship_complement = NULL, ship_district = '-' WHERE user_id = $1 AND status = 'cancelled'`, [id], db);
     for (const table of ['addresses', 'carts', 'sessions', 'password_reset_tokens']) await query(`DELETE FROM ${table} WHERE user_id = $1`, [id], db);
   });
   await destroySession(req, res, 'user');

@@ -48,7 +48,7 @@ export async function loadAdmin(req, _res, next) {
 }
 
 const LEVEL = { viewer: 1, manager: 2, owner: 3 };
-/** viewer: consulta · manager: opera a loja · owner: também reembolsos, equipe e configurações. */
+/** viewer: consulta · manager: opera a loja · owner: também equipe e configurações. */
 export const requireRole = (role) => (req, _res, next) => next(LEVEL[req.admin?.role] >= LEVEL[role]
   ? undefined : new AppError(403, 'FORBIDDEN', 'Seu perfil não tem permissão para esta ação.'));
 
@@ -68,8 +68,7 @@ export const limits = {
   login: limiter(15, 10, ipAndEmail),
   loginIp: limiter(15, 60),
   sensitive: limiter(60, 15),
-  payment: limiter(10, 20),
-  webhook: limiter(1, 300),
+  checkout: limiter(10, 20),
 };
 
 export function errorHandler(err, req, res, _next) {

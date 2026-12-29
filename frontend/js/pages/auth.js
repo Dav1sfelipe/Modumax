@@ -30,7 +30,7 @@ function register() {
     ${field({ name: 'name', label: 'Nome completo', autocomplete: 'name', maxlength: 120 })}
     ${field({ name: 'email', label: 'E-mail', type: 'email', autocomplete: 'email' })}
     ${field({ name: 'phone', label: 'Telefone com DDD', mask: 'phone', type: 'tel', autocomplete: 'tel-national', cls: 'c3' })}
-    ${field({ name: 'cpf', label: 'CPF', mask: 'cpf', required: false, cls: 'c3', hint: 'Será pedido no pagamento.' })}
+    ${field({ name: 'cpf', label: 'CPF', mask: 'cpf', required: false, cls: 'c3', hint: 'Será pedido ao finalizar a compra.' })}
     ${field({ name: 'password', label: 'Senha', type: 'password', autocomplete: 'new-password', minlength: 8, hint: 'Ao menos 8 caracteres, com letras e números.' })}
     ${check({ name: 'accept_terms', label: html`Li e aceito os <a class="link" href="/termos" target="_blank">termos de uso</a> e a <a class="link" href="/privacidade" target="_blank">política de privacidade</a>.` })}
     ${check({ name: 'marketing_opt_in', label: 'Quero receber ofertas por e-mail (opcional).' })}

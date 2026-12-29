@@ -1,4 +1,4 @@
-import { $, alertBox, api, busy, check, confirmModal, date, field, FULFILLMENT, handleForm, html, icon, img, money, mount, on, openModal, PAYMENT, pill, plural, toast } from '../core.js';
+import { $, alertBox, api, busy, check, confirmModal, date, field, FULFILLMENT, handleForm, html, icon, img, money, mount, on, openModal, pill, plural, toast } from '../core.js';
 import { flashNext, requireLogin, session, start } from '../layout.js';
 import { addressFields, addressLine, bindCep } from '../components/address-form.js';
 
@@ -27,7 +27,7 @@ async function orders(panel) {
   mount(panel, html`<h2>Minhas compras</h2>${list.length ? html`<ul class="order-list">${list.map((o) => html`<li><a href="/pedido/${o.id}">
     <div class="thumb-stack">${o.items.slice(0, 3).map((i) => html`<img src="${img(i.image_url, 160, 136)}" alt="" width="80" height="68" loading="lazy">`)}</div>
     <div class="grow"><strong>Pedido #${o.id}</strong><span class="muted">${date(o.created_at)}, ${plural(o.items.reduce((s, i) => s + i.quantity, 0), 'item', 'itens')}</span><span class="clip">${o.items.map((i) => i.name).join(', ')}</span></div>
-    <div class="end"><strong class="tnum">${money(o.total_cents)}</strong>${o.payment_status === 'approved' ? pill(FULFILLMENT, o.fulfillment_status) : pill(PAYMENT, o.payment_status)}</div>${icon('chevron-right')}</a></li>`)}</ul>`
+    <div class="end"><strong class="tnum">${money(o.total_cents)}</strong>${pill(FULFILLMENT, o.fulfillment_status)}</div>${icon('chevron-right')}</a></li>`)}</ul>`
     : html`<div class="empty-state">${icon('package')}<h3>Nenhuma compra ainda</h3><p>Seus pedidos e o andamento da entrega aparecem aqui.</p><a class="btn btn-primary" href="/produtos">Ver produtos</a></div>`}`);
 }
 
@@ -60,7 +60,7 @@ async function addresses(panel) {
 
 function privacy(panel) {
   mount(panel, html`<h2>Privacidade e dados</h2><div class="panel stack"><h3>Baixar meus dados</h3><p>Um arquivo com seu perfil, endereços e pedidos.</p><div><a class="btn btn-outline" href="/api/account/export" download>${icon('download')} Baixar dados</a></div></div>
-    <div class="panel stack"><h3>Excluir minha conta</h3><p>Apagamos perfil, endereços e carrinho. Compras pagas são mantidas pelo prazo fiscal, como explica a <a class="link" href="/privacidade">política de privacidade</a>.</p><div><button class="btn btn-danger" type="button" id="erase">Excluir conta</button></div></div>`);
+    <div class="panel stack"><h3>Excluir minha conta</h3><p>Apagamos perfil, endereços e carrinho. Compras entregues são mantidas pelo prazo fiscal, como explica a <a class="link" href="/privacidade">política de privacidade</a>.</p><div><button class="btn btn-danger" type="button" id="erase">Excluir conta</button></div></div>`);
   $('#erase').onclick = () => {
     const d = openModal({ title: 'Excluir conta', body: html`<form class="form-grid"><p>Esta ação não pode ser desfeita. Confirme com sua senha.</p>${field({ name: 'current_password', label: 'Senha', type: 'password', autocomplete: 'current-password' })}<div class="modal-actions"><button class="btn btn-soft" type="button" data-close>Voltar</button><button class="btn btn-danger" type="submit">Excluir definitivamente</button></div></form>` });
     handleForm($('form', d), async (v) => { await api.del('/account', v); flashNext('Sua conta foi excluída.'); location.href = '/'; });

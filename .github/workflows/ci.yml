@@ -40,7 +40,7 @@ jobs:
       - run: npm ci
       - name: Sintaxe do frontend
         run: find frontend/js -name '*.js' -print0 | xargs -0 -n1 node --check
-      - name: Testes (pagamentos, loja e painel)
+      - name: Testes (pedidos, loja e painel)
         run: npm test
 
   loja:
@@ -57,7 +57,7 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      # Mesmo cenário da primeira publicação no Render: sem chaves do Mercado Pago nem SMTP.
+      # Mesmo cenário da primeira publicação no Render: sem SMTP.
       NODE_ENV: production
       PORT: 3000
       APP_URL: https://modumax-ci.example
@@ -92,7 +92,7 @@ jobs:
           total=$(curl -sf 'localhost:3000/api/products' | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log((j.items||j.products||j).length)})")
           echo "produtos na API: $total"; [ "$total" -gt 0 ]
           curl -sI localhost:3000/ | grep -i '^strict-transport-security'
-          grep -q 'config.pending' server.log && echo 'aviso de Mercado Pago/SMTP pendentes registrado'
+          grep -q 'config.pending' server.log && echo 'aviso de SMTP pendente registrado'
       - name: Gerar a vitrine do GitHub Pages
         run: |
           node backend/scripts/build-pages.js --api http://localhost:3000 --base /Modumax --out _site

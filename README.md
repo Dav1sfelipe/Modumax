@@ -1,17 +1,16 @@
 # Modumax
 
-E-commerce de móveis com loja, conta do cliente, checkout pelo Mercado Pago e painel administrativo.
+E-commerce de móveis com loja, conta do cliente, pedido pelo site com pagamento pessoal na entrega e painel administrativo.
 
 - **Frontend:** HTML5, CSS3 e JavaScript puro (módulos ES, sem etapa de build)
 - **Backend:** Node.js, Express e API REST
 - **Banco:** PostgreSQL, com migrações em SQL
-- **Pagamentos:** Mercado Pago (cartão, Pix e boleto) com webhooks assinados
+- **Pagamento:** pessoalmente, na entrega. O site não cobra nem pede dados de cartão
 
 ## 1. Pré-requisitos
 
 - Node.js 20 ou superior
 - PostgreSQL 15 ou superior
-- Uma conta no [Mercado Pago Developers](https://www.mercadopago.com.br/developers) para aceitar pagamentos
 
 ## 2. Instalar e rodar (desenvolvimento)
 
@@ -67,47 +66,26 @@ Todas ficam no `.env` da raiz, que o Git ignora. O `.env.example` explica cada u
 | `SEED_DEMO_DATA` | Catálogo de demonstração na primeira inicialização em hospedagem (seção 12) |
 | `DATABASE_URL`, `DATABASE_SSL` | Conexão com o PostgreSQL |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Primeiro administrador |
-| `MP_PUBLIC_KEY`, `MP_ACCESS_TOKEN` | Credenciais do Mercado Pago |
-| `MP_WEBHOOK_SECRET` | Assinatura secreta dos webhooks |
-| `MP_DEVICE_ID` | Libera o antifraude por dispositivo (seção 5) |
-| `SMTP_*`, `MAIL_FROM` | Envio do e-mail de recuperação de senha |
+| `SMTP_*`, `MAIL_FROM` | E-mails de pedido confirmado e de recuperação de senha |
 
-Sem SMTP, em desenvolvimento, o link de recuperação aparece no terminal do servidor. Com `NODE_ENV=production`, o servidor se recusa a iniciar se `APP_URL` não for `https://`. Sem Mercado Pago ou SMTP ele inicia e registra um aviso: o checkout informa que o pagamento está indisponível (nada é simulado) e os e-mails não são enviados. No Render, `APP_URL` pode ficar vazio, porque o endereço `.onrender.com` é usado automaticamente.
+Sem SMTP, em desenvolvimento, o link de recuperação aparece no terminal do servidor. Com `NODE_ENV=production`, o servidor se recusa a iniciar se `APP_URL` não for `https://`. Sem SMTP ele inicia e registra um aviso, e os e-mails não são enviados. No Render, `APP_URL` pode ficar vazio, porque o endereço `.onrender.com` é usado automaticamente.
 
-## 5. Configurar o Mercado Pago
+## 5. Pagamento na entrega
 
-1. Em [Suas integrações](https://www.mercadopago.com.br/developers/panel/app), crie uma aplicação para pagamentos online com Checkout Transparente (Bricks).
-2. Abra **Credenciais de teste** e copie para o `.env`:
-   - **Public Key** em `MP_PUBLIC_KEY`
-   - **Access Token** em `MP_ACCESS_TOKEN`
-3. Reinicie o servidor.
+O cliente confirma o pedido no site e paga pessoalmente quando recebe os móveis. Não há nada para configurar. No painel, a equipe abre o pedido e clica em **Registrar pagamento** depois de receber. Um registro feito por engano pode ser desfeito.
 
-Enquanto esses campos estiverem vazios, a loja registra o pedido e avisa que o pagamento online não está disponível. Ela nunca simula uma aprovação.
+## 6. Configurar o e-mail
 
-Para vender de verdade, troque pelas **credenciais de produção**. Nenhuma linha de código muda.
+Preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` com os dados do seu provedor e reinicie o servidor. A loja envia a confirmação do pedido e o link de recuperação de senha.
 
-**Antifraude por dispositivo.** O SDK do Mercado Pago injeta um script embutido que a política de segurança da loja (CSP) bloqueia. `MP_DEVICE_ID=true` libera esse script somente na página `/checkout`. Isso pode melhorar a aprovação de cartões, mas reduz a proteção contra injeção de scripts nessa página.
+## 7. Testar um pedido
 
-## 6. Configurar os webhooks
+1. Crie uma conta na loja e adicione um produto. O cupom `TESTE10` dá 10% em compras acima de R$ 500.
+2. Preencha os dados e o endereço. O CEP completa a rua sozinho.
+3. Confirme o pedido. O estoque baixa na hora.
+4. No painel, abra **Pedidos**, atualize a entrega e registre o pagamento.
 
-O Mercado Pago precisa alcançar a loja por um endereço público com HTTPS. Em desenvolvimento, use um túnel (ngrok, Cloudflare Tunnel) apontado para a porta 3000.
-
-1. Na sua aplicação, abra **Webhooks > Configurar notificações**.
-2. Informe a URL `https://SEU-DOMINIO/api/webhooks/mercadopago`.
-3. Marque o evento **Pagamentos**.
-4. Copie a **assinatura secreta** para `MP_WEBHOOK_SECRET` e reinicie o servidor.
-5. Defina `APP_URL` com o mesmo domínio público.
-
-Notificações sem assinatura válida são recusadas. O painel lista as recebidas em **Webhooks**. Se alguma se perder, uma rotina confere os pagamentos pendentes no Mercado Pago a cada 5 minutos, e o botão **Conferir no Mercado Pago** faz isso na hora em cada pedido.
-
-## 7. Testar uma compra
-
-1. Com as credenciais de teste no `.env`, crie uma conta na loja e adicione um produto. O cupom `TESTE10` dá 10% em compras acima de R$ 500.
-2. No checkout, preencha os dados e o endereço. O CEP completa a rua sozinho.
-3. Pague com um dos [cartões de teste](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro/test-cards). O nome do titular define o resultado: `APRO` aprova, `OTHE` recusa, `CONT` deixa pendente. Use o CPF de teste `12345678909`.
-4. Confira em **Pedidos** no painel. Só pagamentos aprovados aparecem em **Vendas confirmadas**. Os demais ficam em **Tentativas sem pagamento**.
-
-Testes automatizados, que usam um banco temporário e um Mercado Pago falso isolado da loja:
+Testes automatizados, que usam um banco temporário:
 
 ```powershell
 npm test
@@ -120,32 +98,31 @@ Entre em `/admin` com o `ADMIN_EMAIL` e o `ADMIN_PASSWORD` do `.env`. Troque a s
 | Perfil | Pode |
 |---|---|
 | Consulta | Ver tudo, sem alterar |
-| Gerente | Operar pedidos, entregas, produtos, estoque, promoções, banners e cupons |
-| Proprietário | Tudo, mais reembolsos, dados da loja, frete e equipe |
+| Gerente | Operar pedidos, entregas, pagamentos recebidos, produtos, estoque, promoções, banners e cupons |
+| Proprietário | Tudo, mais dados da loja, frete e equipe |
 
 Esqueceu a senha? Altere `ADMIN_PASSWORD` no `.env` e rode `npm run admin:create`.
 
-## 9. Como uma venda é confirmada
+## 9. Como funciona um pedido
 
-1. O checkout cria um pedido `open`, que é uma tentativa, e reserva o estoque por 30 minutos.
-2. O cartão é digitado em campos do próprio Mercado Pago. A Modumax recebe apenas um token.
-3. O servidor cria o pagamento com chave de idempotência e consulta o resultado no gateway.
-4. O webhook tem a assinatura conferida e o pagamento é consultado de novo na API. O conteúdo da notificação nunca é usado como prova.
-5. Valor, moeda e referência precisam bater com o pedido. Só então ele vira `confirmed`, o estoque baixa e a venda entra nos indicadores, tudo em uma única transação.
+1. Ao confirmar, o servidor recalcula preço, cupom, frete e estoque. O valor do navegador nunca é usado; se algo mudou, o cliente revisa antes.
+2. O pedido nasce `confirmed`, o estoque baixa e o carrinho é esvaziado, tudo em uma única transação. Clique duplo gera um pedido só.
+3. A equipe avança a entrega (preparação, enviado, em transporte, entregue) e registra o pagamento quando recebe.
+4. O cliente pode cancelar sozinho enquanto o preparo não começou. Depois disso, só a equipe cancela. O estoque volta automaticamente, uma única vez.
 
-Notificações repetidas ou simultâneas não duplicam a venda nem a baixa de estoque. Casos que exigem decisão humana, como um pagamento aprovado após o cancelamento, aparecem em **Precisam de atenção**.
+O painel separa o que já foi **Recebido** do que está **A receber na entrega**.
 
 ## 10. Estrutura
 
 ```
 backend/
-  server.js            inicialização e rotina de conferência
+  server.js            inicialização e limpeza periódica
   src/config           ambiente, conexão e migrações
   src/routes           rotas da API
   src/controllers      entrada e saída HTTP
-  src/services         regras: carrinho, pedidos, pagamentos, frete, sessões
+  src/services         regras: carrinho, pedidos, frete, sessões
   src/models           consultas do catálogo
-  src/integrations     Mercado Pago, CEP e e-mail
+  src/integrations     CEP e e-mail
   migrations/          SQL versionado
   scripts/             setup, seed, administrador e banco
   tests/               testes automatizados
@@ -160,13 +137,12 @@ uploads/               imagens enviadas pelo painel
 ## 11. Antes de publicar
 
 - [ ] `NODE_ENV=production`, `APP_URL` com `https://` e `TRUST_PROXY` conforme a hospedagem
-- [ ] Credenciais de produção do Mercado Pago e webhook configurado
 - [ ] SMTP configurado
 - [ ] Arquivar ou excluir os produtos marcados como "dado de teste" e cadastrar os reais
 - [ ] Desativar o cupom `TESTE10` e revisar promoções e banners
 - [ ] Preencher CNPJ, telefone, WhatsApp, e-mail, endereço e redes em **Configurações** e desligar o aviso de demonstração
 - [ ] Revisar a tabela de frete. Os valores iniciais são exemplos
-- [ ] Submeter a política de privacidade e os termos de uso a um advogado. Os textos são modelos
+- [ ] Submeter a política de privacidade e os termos de uso a um advogado. Os textos são modelos iniciais, e o site não mostra esse aviso aos clientes
 - [ ] Backup do banco e da pasta `uploads/` (ou do disco apontado por `UPLOADS_DIR`)
 
 As imagens de demonstração são ilustrações próprias, em `frontend/assets/images/ilustracoes`, geradas por `npm run illustrations`. Para usar fotos reais, envie-as em **Produtos** e **Banners** no painel.
@@ -184,7 +160,7 @@ O GitHub guarda o código, mas não executa Node.js nem PostgreSQL (o GitHub Pag
 3. Preencha os valores pedidos:
    - `ADMIN_EMAIL`: o e-mail que você usará no `/admin`;
    - `ADMIN_PASSWORD`: uma senha nova, com pelo menos 10 caracteres (não reaproveite a do `.env` local);
-   - `MP_*` e `SMTP_*`: podem ficar vazios agora e ser preenchidos depois.
+   - `SMTP_*`: podem ficar vazios agora e ser preenchidos depois.
 4. Clique em **Apply**. A primeira publicação leva alguns minutos. Em **Logs**, a linha `server.started` indica que o site está no ar.
 5. Abra o endereço `https://modumax-xxxx.onrender.com` mostrado no topo da página do serviço. O painel fica em `/admin`.
 
@@ -193,9 +169,8 @@ Na primeira inicialização, `npm run start:prod` cria as tabelas, grava as conf
 ### Depois de publicado
 
 - **Atualizações:** cada `git push` no branch `main` publica uma nova versão automaticamente.
-- **Mercado Pago:** em **Environment**, preencha `MP_PUBLIC_KEY`, `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` e salve. O Render reinicia o site. Cadastre o webhook (seção 6) com `https://SEU-ENDERECO/api/webhooks/mercadopago`.
 - **E-mail:** preencha `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` e ajuste `MAIL_FROM`.
-- **Domínio próprio:** em **Settings > Custom Domains**, adicione o domínio e siga as instruções de DNS. Depois crie `APP_URL=https://seudominio.com.br` em **Environment** e troque a URL do webhook no Mercado Pago.
+- **Domínio próprio:** em **Settings > Custom Domains**, adicione o domínio e siga as instruções de DNS. Depois crie `APP_URL=https://seudominio.com.br` em **Environment**.
 
 ### Limites do plano gratuito
 
@@ -216,7 +191,7 @@ O GitHub Codespaces cria um computador temporário na nuvem, com Node.js e Postg
 3. A loja liga sozinha no terminal. Abra a aba **PORTS** e clique no ícone de globo da porta **3000 (Loja Modumax)**.
 4. O painel fica no mesmo endereço com `/admin` no final. Para ver o e-mail e a senha do administrador, rode no terminal do Codespace: `grep '^ADMIN_' .env`.
 
-Para voltar depois, abra **Code > Codespaces** e escolha o Codespace existente: os dados continuam lá. Se a loja não estiver ligada, rode `npm start` no terminal. Sem chaves do Mercado Pago, o checkout mostra que o pagamento está indisponível.
+Para voltar depois, abra **Code > Codespaces** e escolha o Codespace existente: os dados continuam lá. Se a loja não estiver ligada, rode `npm start` no terminal.
 
 O GitHub dá uma cota mensal gratuita de uso do Codespaces para contas pessoais. Pare o Codespace quando terminar (**Code > Codespaces > ... > Stop codespace**) para não gastar a cota à toa.
 

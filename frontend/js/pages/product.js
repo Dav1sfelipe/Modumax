@@ -1,6 +1,7 @@
 import { $, $$, api, busy, date, html, icon, img, money, mount, on, plural } from '../core.js';
 import { addToCart, pageError, qtyControl, start } from '../layout.js';
 import { productCard } from '../components/product-card.js';
+import { buyAssurance } from '../components/trust.js';
 import { productLabel, SHOW_NAMES, SHOW_PRICES } from '../display.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').at(-1));
@@ -29,6 +30,7 @@ function render(p) {
         ${variant && html`<fieldset class="colors"><legend>Cor: <strong id="color-name"></strong></legend>${p.variants.map((v) => html`<label title="${v.name}"><input type="radio" name="variant" value="${v.id}" ${v === variant && html`checked`}><span class="swatch" data-color="${v.color_hex ?? '#E9DDD0'}"></span><span class="sr-only">${v.name}${v.available === 0 && ' (esgotado)'}</span></label>`)}</fieldset>`}
         <p id="stock" class="stock" role="status"></p>
         <div class="buy"><div id="qty"></div><button class="btn btn-outline" type="button" id="add">${icon('shopping-cart')} Adicionar ao carrinho</button><button class="btn btn-primary" type="button" id="buy">Comprar agora</button></div>
+        ${buyAssurance()}
         <form class="ship-calc" novalidate><label for="cep">Calcular entrega</label><div><input id="cep" inputmode="numeric" data-mask="cep" placeholder="00000-000" autocomplete="postal-code"><button class="btn btn-soft" type="submit">Calcular</button></div><p id="ship" role="status"></p></form>
       </div></div>
     <div class="product-details"><section><h2>Sobre este móvel</h2>${p.description.split(/\n+/).map((t) => html`<p>${t}</p>`)}</section>
@@ -72,7 +74,7 @@ function render(p) {
     busy($('button', ev.target), async () => {
       try {
         const q = await api.post('/shipping/quote', { cep: $('#cep').value, product_id: p.id, quantity: qty });
-        mount(out, html`${icon('truck')}<span><strong>${q.cents ? money(q.cents) : 'Grátis'}</strong> para ${q.state}, em até ${q.days} dias úteis após o pagamento</span>`);
+        mount(out, html`${icon('truck')}<span><strong>${q.cents ? money(q.cents) : 'Grátis'}</strong> para ${q.state}, em até ${q.days} dias úteis após a confirmação</span>`);
       } catch (err) { out.textContent = err.message; }
     });
   };

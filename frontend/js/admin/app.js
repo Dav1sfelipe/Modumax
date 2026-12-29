@@ -6,15 +6,15 @@ import * as manage from './manage.js';
 
 const ROLES = { owner: 'Proprietário', manager: 'Gerente', viewer: 'Consulta' };
 const LEVEL = { viewer: 1, manager: 2, owner: 3 };
-export const ctx = { admin: null, info: {}, can: (role) => LEVEL[ctx.admin?.role] >= LEVEL[role] };
+export const ctx = { admin: null, can: (role) => LEVEL[ctx.admin?.role] >= LEVEL[role] };
 
 const NAV = [
   ['inicio', 'Visão geral', 'layout-dashboard'], ['pedidos', 'Pedidos', 'package'], ['produtos', 'Produtos', 'sofa'], ['categorias', 'Categorias', 'layers'],
   ['promocoes', 'Promoções', 'tag'], ['banners', 'Banners', 'image'], ['cupons', 'Cupons', 'ticket-percent'], ['clientes', 'Clientes', 'users'],
-  ['mensagens', 'Mensagens', 'message-square'], ['notificacoes', 'Webhooks', 'bell'], ['configuracoes', 'Configurações', 'settings'],
+  ['mensagens', 'Mensagens', 'message-square'], ['configuracoes', 'Configurações', 'settings'],
 ];
 const ROUTES = {
-  inicio: sales.dashboard, pedidos: sales.orders, pedido: sales.order, clientes: sales.customers, cliente: sales.customer, notificacoes: sales.webhooks,
+  inicio: sales.dashboard, pedidos: sales.orders, pedido: sales.order, clientes: sales.customers, cliente: sales.customer,
   produtos: catalog.products, produto: catalog.productForm, categorias: catalog.categories, promocoes: catalog.promotions, banners: catalog.banners, cupons: catalog.coupons,
   mensagens: manage.messages, configuracoes: manage.settings,
 };
@@ -66,8 +66,7 @@ export async function route() {
 
 async function boot() {
   try {
-    ctx.info = await api.get('/admin/me');
-    ctx.admin = ctx.info.admin;
+    ctx.admin = (await api.get('/admin/me')).admin;
   } catch (err) { login(err.status === 401 ? '' : err.message); return; }
   shell();
   route();

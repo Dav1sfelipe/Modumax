@@ -21,14 +21,6 @@ export const env = {
   databaseSsl: e.DATABASE_SSL === 'true',
   uploadsDir: e.UPLOADS_DIR ? path.resolve(e.UPLOADS_DIR) : path.join(ROOT, 'uploads'),
   logsDir: path.join(ROOT, 'logs'),
-  mp: {
-    publicKey: e.MP_PUBLIC_KEY || '',
-    accessToken: e.MP_ACCESS_TOKEN || '',
-    webhookSecret: e.MP_WEBHOOK_SECRET || '',
-    deviceId: e.MP_DEVICE_ID === 'true',
-    // O endereço do gateway só pode ser trocado na suíte de testes automatizados.
-    apiBase: isTest && e.MP_API_BASE ? e.MP_API_BASE : 'https://api.mercadopago.com',
-  },
   smtp: {
     host: e.SMTP_HOST || '',
     port: Number(e.SMTP_PORT || 587),
@@ -38,16 +30,14 @@ export const env = {
   },
 };
 
-/** Erros impedem a inicialização. Avisos (pagamento ou e-mail ainda não configurados) são devolvidos para registro. */
+/** Erros impedem a inicialização. Avisos (e-mail ainda não configurado) são devolvidos para registro. */
 export function assertEnv() {
   const missing = [];
   const warnings = [];
   if (!env.databaseUrl) missing.push('DATABASE_URL');
   if (isProd) {
     if (!env.appUrl.startsWith('https://')) missing.push('APP_URL (precisa ser https:// em produção)');
-    // Sem estas chaves a loja abre, mas o checkout fica indisponível (nunca simula pagamentos) e os e-mails não saem.
-    const optional = { MP_PUBLIC_KEY: env.mp.publicKey, MP_ACCESS_TOKEN: env.mp.accessToken, MP_WEBHOOK_SECRET: env.mp.webhookSecret, SMTP_HOST: env.smtp.host };
-    for (const [key, value] of Object.entries(optional)) if (!value) warnings.push(key);
+    if (!env.smtp.host) warnings.push('SMTP_HOST');   // a loja abre, mas os e-mails não saem
   }
   if (missing.length) throw new Error(`Configuração ausente ou inválida no .env: ${missing.join(', ')}. Veja .env.example.`);
   return warnings;

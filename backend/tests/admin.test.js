@@ -9,7 +9,7 @@ const productBody = (extra = {}) => ({ sku: 'NOVO-1', name: 'Cadeira Ébano', ca
 test('rotas administrativas exigem sessão de administrador; a de cliente não serve', async () => {
   const visitor = t.client();
   const customer = await t.customer();
-  for (const path of ['me', 'dashboard', 'orders', 'orders/1', 'products', 'customers', 'coupons', 'settings', 'team', 'webhooks', 'messages']) {
+  for (const path of ['me', 'dashboard', 'orders', 'orders/1', 'products', 'customers', 'coupons', 'settings', 'team', 'messages']) {
     assert.equal((await visitor.get(`/api/admin/${path}`)).status, 401, path);
     assert.equal((await customer.get(`/api/admin/${path}`)).status, 401, path);
   }
@@ -25,8 +25,7 @@ test('permissões por função', async () => {
   assert.equal((await manager.get('/api/admin/team')).status, 403);
   assert.equal((await manager.put('/api/admin/shipping', { rates: [] })).status, 403);
   assert.equal((await owner.get('/api/admin/team')).status, 200);
-  const me = (await owner.get('/api/admin/me')).data;
-  assert.equal(JSON.stringify(me).includes('TEST-token'), false);
+  assert.equal((await viewer.get('/api/admin/me')).data.admin.role, 'viewer');
 });
 
 test('produto: criar, editar sem sobrescrever estoque, ajustar, arquivar', async () => {

@@ -16,7 +16,7 @@ test('catálogo: promoção, filtros, busca sem acento e produto inativo oculto'
   assert.deepEqual(await list('q=avela'), ['Poltrona Avelã']);
   assert.deepEqual(await list('q=UNICA&in_stock=1'), []);
   assert.deepEqual(await list('min=100000&max=160000'), ['Poltrona Avelã']);
-  assert.deepEqual(await list('best=1'), [], 'sem venda confirmada não há mais vendidos');
+  assert.deepEqual(await list('best=1'), [], 'sem pedido não há mais vendidos');
   assert.equal((await c.get("/api/products?q=%25'%20OR%201=1--")).data.total, 0);
   assert.equal((await c.get('/api/products?sort=;drop')).status, 422);
   await t.query("UPDATE products SET status = 'inactive' WHERE id = $1", [b.id]);
@@ -54,20 +54,16 @@ test('variações: exige a cor e respeita o estoque de cada uma', async () => {
   assert.equal((await c.post('/api/cart/items', { product_id: p.id, variant_id: v.id })).data.subtotal_cents, 105000);
 });
 
-test('última unidade: dois clientes simultâneos, só um reserva', async () => {
+test('última unidade: dois clientes simultâneos, só um compra', async () => {
   const p = await t.product({ stock: 1 });
   const [a, b] = await Promise.all([t.customer(), t.customer()]);
   await Promise.all([a, b].map((c) => c.post('/api/cart/items', { product_id: p.id })));
   const body = () => t.checkoutBody(100000 + 5000 + 1000);
   const r = await Promise.all([a.post('/api/checkout/orders', body()), b.post('/api/checkout/orders', body())]);
   assert.deepEqual(r.map((x) => x.status).sort(), [201, 409]);
-  // Quem reservou pode voltar ao carrinho e refazer o checkout sem se bloquear.
-  const winner = r[0].status === 201 ? a : b;
-  assert.equal((await winner.get('/api/cart')).data.has_issues, false);
-  assert.equal((await winner.post('/api/checkout/orders', body())).status, 201);
-  // Reserva vencida libera a unidade.
-  await t.query("UPDATE orders SET reserved_until = now() - interval '1 minute'");
-  assert.equal((await (winner === a ? b : a).post('/api/checkout/orders', body())).status, 201);
+  assert.equal(await t.stockOf(p.id), 0);
+  const loser = r[0].status === 201 ? b : a;
+  assert.equal((await loser.get('/api/cart')).data.has_issues, true);
 });
 
 test('checkout: idempotente, confere preço, CEP, CPF e exige login', async () => {

@@ -1,4 +1,5 @@
 import { $, alertBox, api, digits, field, handleForm, html, icon, mount } from '../core.js';
+import { faq } from '../components/trust.js';
 import { session, start } from '../layout.js';
 
 await start();
@@ -16,7 +17,7 @@ mount($('main'), html`<div class="container section contact"><div><h1>Fale com a
     ${field({ name: 'phone', label: 'Telefone', mask: 'phone', type: 'tel', value: user?.phone ?? '', required: false, cls: 'c3' })}
     ${field({ name: 'subject', label: 'Assunto', maxlength: 120 })}
     ${field({ name: 'message', label: 'Mensagem', type: 'textarea', minlength: 10, maxlength: 3000 })}
-    <button class="btn btn-primary" type="submit">Enviar mensagem</button></form></div>`);
+    <button class="btn btn-primary" type="submit">Enviar mensagem</button></form></div>${faq()}`);
 const form = $('form.panel');
 handleForm(form, async (values) => {
   await api.post('/contact', values);

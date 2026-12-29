@@ -10,12 +10,13 @@ export const productCard = (p) => html`<article class="card">
     ${p.available === 0 && html`<span class="badge badge-out">Esgotado</span>`}
   </a>
   <div class="card-body">
+    <p class="card-cat">${p.category_name}</p>
     <h3><a href="/produto/${p.slug}">${productLabel(p)}</a></h3>
     ${SHOW_NAMES && html`<p class="card-desc">${p.short_description}</p>`}
     ${SHOW_PRICES && priceTag(p)}
     ${p.available === 0 ? html`<a class="btn btn-soft btn-block" href="/produto/${p.slug}">Ver detalhes</a>`
-      : p.has_variants ? html`<a class="btn btn-primary btn-block" href="/produto/${p.slug}">${icon('palette')} Escolher a cor</a>`
-        : html`<button class="btn btn-primary btn-block" type="button" data-add="${p.id}" aria-label="Adicionar ao carrinho: ${productLabel(p)}">${icon('shopping-cart')} Adicionar ao carrinho</button>`}
+      : p.has_variants ? html`<a class="btn btn-outline btn-block" href="/produto/${p.slug}">${icon('palette')} Escolher a cor</a>`
+        : html`<button class="btn btn-outline btn-block" type="button" data-add="${p.id}" aria-label="Adicionar ao carrinho: ${productLabel(p)}">${icon('shopping-cart')} Adicionar ao carrinho</button>`}
   </div></article>`;
 
 export const cardSkeletons = (n) => Array.from({ length: n }, () => html`<div class="skeleton card-skeleton"></div>`);

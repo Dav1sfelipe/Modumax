@@ -42,7 +42,7 @@ export async function shippingQuote(req, res) {
     if (!p) throw notFound('Produto');
     weight = p.weight_kg * quantity;
   } else {
-    const summary = await cart.summarize(await cart.resolveCart(req, res), req.user?.id);
+    const summary = await cart.summarize(await cart.resolveCart(req, res));
     if (!summary.items.length) throw new AppError(422, 'EMPTY_CART', 'Seu carrinho está vazio.');
     weight = summary.weight_kg;
   }
@@ -55,7 +55,7 @@ export async function contact(req, res) {
   res.status(201).json({ ok: true });
 }
 
-export const getCart = async (req, res) => res.json(await cart.summarize(await cart.resolveCart(req, res), req.user?.id));
+export const getCart = async (req, res) => res.json(await cart.summarize(await cart.resolveCart(req, res)));
 export const addToCart = async (req, res) => res.status(201).json(await cart.addItem(req, res, req.valid.body));
 export const updateCartItem = async (req, res) => res.json(await cart.updateItem(req, res, req.valid.params.id, req.valid.body.quantity));
 export const removeCartItem = async (req, res) => res.json(await cart.removeItem(req, res, req.valid.params.id));

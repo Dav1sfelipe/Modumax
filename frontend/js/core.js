@@ -73,15 +73,13 @@ document.addEventListener('error', (ev) => {
   if (el instanceof HTMLImageElement && !el.dataset.failed) { el.dataset.failed = '1'; el.removeAttribute('srcset'); el.src = '/assets/images/sem-foto.svg'; }
 }, true);
 
-export const PAYMENT = {
-  pending: ['Pendente', 'warn'], awaiting_payment: ['Aguardando pagamento', 'warn'], approved: ['Aprovado', 'ok'],
-  rejected: ['Recusado', 'bad'], cancelled: ['Cancelado', ''], refunded: ['Reembolsado', 'info'],
-};
+/** O pagamento é pessoal, na entrega: a equipe só registra se já recebeu. */
+export const PAYMENT = { pending: ['A pagar na entrega', 'warn'], received: ['Pago', 'ok'] };
+export const paidKey = (o) => (o.paid_at ? 'received' : 'pending');
 export const FULFILLMENT = {
-  awaiting_processing: ['Aguardando processamento', 'warn'], preparing: ['Em preparação', 'info'], shipped: ['Enviado', 'info'],
+  awaiting_processing: ['Pedido recebido', 'warn'], preparing: ['Em preparação', 'info'], shipped: ['Enviado', 'info'],
   in_transit: ['Em transporte', 'info'], delivered: ['Entregue', 'ok'], cancelled: ['Cancelado', ''],
 };
-export const METHOD = { credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito', prepaid_card: 'Cartão pré-pago', bank_transfer: 'Pix', ticket: 'Boleto', account_money: 'Saldo Mercado Pago' };
 export const pill = (map, key) => html`<span class="pill ${map[key]?.[1] ?? ''}">${map[key]?.[0] ?? key}</span>`;
 
 // ───────────── Avisos ─────────────

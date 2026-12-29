@@ -47,7 +47,7 @@ r.get('/cart', wrap(store.getCart));
 r.post('/cart/items', validate({ body: z.object({ product_id: s.id, variant_id: s.id.nullish(), quantity: z.number().int().min(1).max(99).default(1) }) }), wrap(store.addToCart));
 r.patch('/cart/items/:id', validate({ params: s.idParam, body: z.object({ quantity: z.number().int().min(1).max(99) }) }), wrap(store.updateCartItem));
 r.delete('/cart/items/:id', validate({ params: s.idParam }), wrap(store.removeCartItem));
-r.post('/cart/coupon', limits.payment, validate({ body: z.object({ code: s.text(2, 40, 'o cupom') }) }), wrap(store.setCoupon));
+r.post('/cart/coupon', limits.checkout, validate({ body: z.object({ code: s.text(2, 40, 'o cupom') }) }), wrap(store.setCoupon));
 r.delete('/cart/coupon', wrap(store.unsetCoupon));
 r.post('/shipping/quote', validate({ body: z.object({ cep: s.cep, product_id: s.id.optional(), quantity: z.number().int().min(1).max(99).default(1) }) }), wrap(store.shippingQuote));
 
@@ -64,26 +64,14 @@ r.put('/account/addresses/:id', validate({ params: s.idParam, body: addressBody 
 r.delete('/account/addresses/:id', validate({ params: s.idParam }), wrap(account.deleteAddress));
 r.get('/account/orders', wrap(account.orders));
 
-// ── Checkout e pagamento ──
-r.get('/checkout/config', checkout.paymentConfig);
-r.post('/checkout/orders', limits.payment, validate({
+// ── Checkout ──
+r.post('/checkout/orders', limits.checkout, validate({
   body: z.object({
     checkout_key: z.uuid(), expected_total_cents: s.cents, save_address: s.bool.default(false),
     customer: z.object({ name: s.name, phone: s.phone, cpf: s.cpf }), address: s.address,
   }),
 }), wrap(checkout.create));
 r.get('/orders/:id', validate({ params: s.idParam }), wrap(checkout.show));
-r.post('/orders/:id/pay', limits.payment, validate({
-  params: s.idParam,
-  // Apenas o token do cartão, gerado pelo Mercado Pago no navegador, passa por aqui. Nunca o número.
-  body: z.object({
-    payment_method_id: z.string().regex(/^[\w-]{2,40}$/), token: z.string().max(200).optional(),
-    issuer_id: z.union([z.string().max(20), z.number()]).nullish().transform((v) => (v == null || v === '' ? undefined : String(v))),
-    installments: z.coerce.number().int().min(1).max(24).optional(),
-    payer: z.object({ email: s.email.optional(), identification: z.object({ type: z.string().max(10), number: z.string().max(20) }).optional() }).optional(),
-  }),
-}), wrap(checkout.pay));
-r.post('/orders/:id/change-payment', limits.payment, validate({ params: s.idParam }), wrap(checkout.changePayment));
-r.post('/orders/:id/cancel', limits.payment, validate({ params: s.idParam }), wrap(checkout.cancel));
+r.post('/orders/:id/cancel', limits.checkout, validate({ params: s.idParam }), wrap(checkout.cancel));
 
 export default r;

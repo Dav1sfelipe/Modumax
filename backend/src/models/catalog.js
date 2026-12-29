@@ -41,7 +41,7 @@ export async function getProductBySlug(slug) {
   const [images, variants, related] = await Promise.all([
     many('SELECT url, alt FROM product_images WHERE product_id = $1 ORDER BY sort_order, id', [product.id]),
     many(`SELECT v.id, v.name, v.color_hex, v.price_delta_cents,
-            GREATEST(v.stock - COALESCE((SELECT sum(r.quantity) FROM active_reservations r WHERE r.variant_id = v.id), 0), 0)::int AS available
+            v.stock AS available
           FROM product_variants v WHERE v.product_id = $1 AND v.active ORDER BY v.sort_order, v.id`, [product.id]),
     many(`SELECT ${CARD} FROM product_catalog WHERE visible AND id <> $1
           ORDER BY (category_id = $2) DESC, available > 0 DESC, sold DESC, id DESC LIMIT 4`, [product.id, product.category_id]),

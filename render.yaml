@@ -45,15 +45,7 @@ services:
         sync: false       # seu e-mail de acesso ao /admin
       - key: ADMIN_PASSWORD
         sync: false       # mínimo de 10 caracteres; troque depois em Configurações > Minha senha
-      # Mercado Pago e e-mail podem ficar vazios no início: a loja abre e o checkout mostra que o pagamento está indisponível.
-      - key: MP_PUBLIC_KEY
-        sync: false
-      - key: MP_ACCESS_TOKEN
-        sync: false
-      - key: MP_WEBHOOK_SECRET
-        sync: false
-      - key: MP_DEVICE_ID
-        value: "false"
+      # O e-mail pode ficar vazio no início: a loja funciona, mas não envia mensagens.
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

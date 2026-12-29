@@ -15,7 +15,8 @@ onCart((c) => {
       ${c.coupon ? html`<div class="coupon-on"><span>${icon('ticket-percent')} <strong>${c.coupon.code}</strong></span><button class="link" type="button" id="coupon-off">Remover</button></div>${!c.coupon.valid && html`<p class="issue">${c.coupon.message}</p>`}`
         : html`<form class="coupon" novalidate><label for="coupon">Cupom de desconto</label><div><input id="coupon" autocomplete="off" maxlength="40"><button class="btn btn-soft" type="submit">Aplicar</button></div></form>`}
       <dl class="totals tnum"><div><dt>Subtotal</dt><dd>${money(c.subtotal_cents)}</dd></div>${c.discount_cents > 0 && html`<div class="off"><dt>Desconto</dt><dd>− ${money(c.discount_cents)}</dd></div>`}<div><dt>Entrega</dt><dd class="muted">Calculada no próximo passo</dd></div><div class="grand"><dt>Total</dt><dd>${money(c.total_cents)}</dd></div></dl>
-      ${c.has_issues ? html`<p class="issue">Ajuste os itens indisponíveis para continuar.</p><button class="btn btn-primary btn-block" disabled>Finalizar compra</button>` : html`<a class="btn btn-primary btn-block" href="/checkout">Finalizar compra ${icon('arrow-right')}</a>`}
+      ${c.has_issues ? html`<p class="issue">Ajuste os itens indisponíveis para continuar.</p><button class="btn btn-primary btn-block" disabled>Finalizar pedido</button>` : html`<a class="btn btn-primary btn-block" href="/checkout">Finalizar pedido ${icon('arrow-right')}</a>`}
+      <p class="secure">${icon('banknote')}<span><strong>Você paga só na entrega.</strong> Nada é cobrado pelo site.</span></p>
       <a class="link center" href="/produtos">Continuar comprando</a></aside></div></div>`);
 });
 main.addEventListener('submit', (ev) => {

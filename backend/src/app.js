@@ -6,7 +6,6 @@ import compression from 'compression';
 import { env, ROOT } from './config/env.js';
 import { one } from './config/db.js';
 import { cookies, csrf, errorHandler, limits } from './middlewares/index.js';
-import { mercadoPagoWebhook } from './controllers/checkout.js';
 import storeRoutes from './routes/store.js';
 import adminRoutes from './routes/admin.js';
 import { AppError, wrap } from './utils/index.js';
@@ -19,18 +18,17 @@ export function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', env.trustProxy);
 
-  const mp = ['https://*.mercadopago.com', 'https://*.mercadopago.com.br', 'https://*.mercadolibre.com', 'https://*.mercadolivre.com', 'https://*.mlstatic.com'];
   app.use(helmet({
     contentSecurityPolicy: {
       useDefaults: false,
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", ...mp],
-        styleSrc: ["'self'", "'unsafe-inline'", ...mp],     // o Payment Brick injeta estilos
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-        fontSrc: ["'self'", 'data:', ...mp],
-        connectSrc: ["'self'", ...mp],
-        frameSrc: mp,
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        frameSrc: ["'none'"],
         objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
         ...(env.isProd && { upgradeInsecureRequests: [] }),
       },
@@ -47,8 +45,6 @@ export function createApp() {
   const api = express.Router();
   api.use((_req, res, next) => { res.set('cache-control', 'no-store'); next(); });
   api.get('/health', wrap(async (_req, res) => { await one('SELECT 1 AS ok'); res.json({ status: 'ok' }); }));
-  // O webhook fica antes do CSRF e do CORS: sua autenticação é a assinatura HMAC.
-  api.post('/webhooks/mercadopago', limits.webhook, express.json({ limit: '64kb' }), wrap(mercadoPagoWebhook));
   const allowed = new Set([env.appUrl, ...env.corsOrigins]);
   api.use(cors({ origin: (origin, cb) => cb(null, !origin || allowed.has(origin) ? origin ?? false : false), credentials: true, allowedHeaders: ['content-type', 'x-requested-with'], maxAge: 600 }));
   api.use(limits.api, cookies, csrf, express.json({ limit: '200kb' }));
@@ -64,8 +60,6 @@ export function createApp() {
 
   // ── Páginas ──
   app.get('/', (_req, res) => res.sendFile(path.join(FRONT, 'index.html')));
-  // Opcional: o antifraude do Mercado Pago injeta um script embutido, que o CSP bloqueia por padrão.
-  if (env.mp.deviceId) app.get('/checkout', (_req, res, next) => { res.set('content-security-policy', res.get('content-security-policy').replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")); next(); });
   const pages = {
     '/produtos': 'produtos.html', '/produto/:slug': 'produto.html', '/carrinho': 'carrinho.html', '/checkout': 'checkout.html', '/pedido/:id': 'pedido.html',
     '/entrar': 'entrar.html', '/cadastro': 'cadastro.html', '/recuperar-senha': 'recuperar-senha.html', '/redefinir-senha': 'redefinir-senha.html',

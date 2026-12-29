@@ -13,8 +13,7 @@ const search = z.string().trim().max(120).optional();
 const flag = z.enum(['1', '']).optional().transform(Boolean);
 const day = z.union([z.literal(''), z.iso.date()]).optional();
 const blank = (schema) => z.union([z.literal('').transform(() => undefined), schema]).optional();
-const PAYMENT = ['pending', 'awaiting_payment', 'approved', 'rejected', 'cancelled', 'refunded'];
-const FULFILLMENT = ['awaiting_processing', 'preparing', 'shipped', 'in_transit', 'delivered', 'cancelled'];
+const FULFILLMENT = ['awaiting_processing', 'preparing', 'shipped', 'in_transit', 'delivered'];
 
 r.post('/login', limits.loginIp, limits.login, validate({ body: z.object({ email: s.email, password: z.string('Informe a senha.').min(1, 'Informe a senha.').max(200) }) }), wrap(admin.login));
 r.post('/logout', wrap(admin.logout));
@@ -29,13 +28,11 @@ r.post('/password', limits.sensitive, validate({ body: z.object({ current_passwo
 r.get('/dashboard', validate({ query: z.object({ days: z.coerce.number().int().min(7).max(365).default(30) }) }), wrap(admin.dashboard));
 
 // ── Pedidos ──
-r.get('/orders', validate({ query: z.object({ q: search, view: z.enum(['sales', 'attempts', 'attention', 'all']).default('sales'), payment_status: blank(z.enum(PAYMENT)), fulfillment_status: blank(z.enum(FULFILLMENT)), from: day, to: day, page }) }), wrap(admin.orders));
+r.get('/orders', validate({ query: z.object({ q: search, view: z.enum(['active', 'receivable', 'cancelled', 'all']).default('active'), fulfillment_status: blank(z.enum(FULFILLMENT)), from: day, to: day, page }) }), wrap(admin.orders));
 r.get('/orders/:id', validate({ params }), wrap(admin.order));
 r.patch('/orders/:id/fulfillment', manager, validate({ params, body: z.object({ fulfillment_status: z.enum(FULFILLMENT), tracking_code: s.optionalText(80), note: s.optionalText(300) }) }), wrap(admin.updateFulfillment));
-r.post('/orders/:id/sync', manager, validate({ params }), wrap(admin.syncOrder));
+r.post('/orders/:id/payment', manager, validate({ params, body: z.object({ received: s.bool }) }), wrap(admin.markPaid));
 r.post('/orders/:id/cancel', manager, validate({ params }), wrap(admin.cancel));
-r.post('/orders/:id/resolve', manager, validate({ params }), wrap(admin.resolveAttention));
-r.post('/orders/:id/refund', owner, validate({ params }), wrap(admin.refund));
 
 // ── Produtos ──
 const dimension = z.number().positive('Use um valor maior que zero.').max(99_999).nullish();
@@ -91,7 +88,6 @@ r.get('/customers', validate({ query: z.object({ q: search, page }) }), wrap(adm
 r.get('/customers/:id', validate({ params }), wrap(admin.customer));
 r.get('/messages', wrap(admin.messages));
 r.patch('/messages/:id', manager, validate({ params, body: z.object({ handled: s.bool }) }), wrap(admin.handleMessage));
-r.get('/webhooks', wrap(admin.webhookEvents));
 
 // ── Configurações e equipe (proprietário) ──
 const url = z.union([z.literal(''), z.string().trim().max(300).regex(/^https:\/\/[^\s"'<>]+$/, 'Informe um link https.')]).optional();

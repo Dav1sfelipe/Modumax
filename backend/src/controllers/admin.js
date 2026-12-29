@@ -3,10 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { env } from '../config/env.js';
 import { many, one, query, transaction } from '../config/db.js';
-import { isConfigured, GatewayError } from '../integrations/mercadopago.js';
 import { checkPassword, createSession, destroySession, hashPassword } from '../services/sessions.js';
-import { getOrder, recordHistory } from '../services/orders.js';
-import { cancelOrder, reconcileOrder, refundOrder } from '../services/payments.js';
+import { cancelOrder, getOrder, recordHistory, setPaid } from '../services/orders.js';
 import { AppError, notFound, slugify } from '../utils/index.js';
 import { logger } from '../utils/logger.js';
 
@@ -29,7 +27,7 @@ export async function login(req, res) {
   res.json({ admin: { id: admin.id, name: admin.name, email: admin.email, role: admin.role } });
 }
 export async function logout(req, res) { await destroySession(req, res, 'admin'); res.json({ ok: true }); }
-export const me = (req, res) => res.json({ admin: req.admin, payments_configured: isConfigured(), webhook_configured: Boolean(env.mp.webhookSecret), sandbox: env.mp.accessToken.startsWith('TEST-') });
+export const me = (req, res) => res.json({ admin: req.admin });
 
 export async function changePassword(req, res) {
   const { password_hash } = await one('SELECT password_hash FROM admin_users WHERE id = $1', [req.admin.id]);
@@ -45,34 +43,31 @@ export async function dashboard(req, res) {
   const { days } = req.valid.query;
   const [totals, series, top, lowStock, recent] = await Promise.all([
     one(`SELECT
-      (SELECT count(*) FROM orders WHERE status = 'confirmed') AS confirmed_sales,
-      (SELECT COALESCE(sum(o.total_cents - COALESCE(r.refunded, 0)), 0)::bigint FROM orders o LEFT JOIN LATERAL (SELECT sum(refunded_cents) AS refunded FROM payments WHERE order_id = o.id AND status = 'approved') r ON true WHERE o.status = 'confirmed') AS revenue_cents,
-      (SELECT count(*) FROM orders) AS orders,
-      (SELECT count(*) FROM orders WHERE status = 'open') AS pending,
-      (SELECT count(*) FROM orders WHERE payment_status = 'approved') AS approved,
+      (SELECT count(*) FROM orders WHERE status = 'confirmed') AS orders,
+      (SELECT COALESCE(sum(total_cents), 0)::bigint FROM orders WHERE status = 'confirmed' AND paid_at IS NOT NULL) AS received_cents,
+      (SELECT COALESCE(sum(total_cents), 0)::bigint FROM orders WHERE status = 'confirmed' AND paid_at IS NULL) AS receivable_cents,
       (SELECT count(*) FROM orders WHERE status = 'cancelled') AS cancelled,
-      (SELECT count(*) FROM orders WHERE status = 'refunded') AS refunded,
-      (SELECT count(*) FROM orders WHERE status = 'confirmed' AND fulfillment_status = 'awaiting_processing') AS to_process,
-      (SELECT count(*) FROM orders WHERE needs_attention IS NOT NULL) AS attention,
+      (SELECT count(*) FROM orders WHERE fulfillment_status = 'awaiting_processing') AS to_process,
+      (SELECT count(*) FROM orders WHERE fulfillment_status IN ('preparing','shipped','in_transit')) AS in_progress,
       (SELECT count(*) FROM products WHERE status <> 'archived') AS products,
       (SELECT count(*) FROM product_catalog WHERE status = 'active' AND stock <= low_stock_threshold) AS low_stock,
       (SELECT count(*) FROM users WHERE anonymized_at IS NULL) AS customers`),
     many(`SELECT to_char(d, 'YYYY-MM-DD') AS day, count(o.id) AS sales, COALESCE(sum(o.total_cents), 0)::bigint AS revenue_cents
       FROM generate_series((now() AT TIME ZONE 'America/Sao_Paulo')::date - ($1::int - 1), (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') d
-      LEFT JOIN orders o ON o.status = 'confirmed' AND (o.paid_at AT TIME ZONE 'America/Sao_Paulo')::date = d::date GROUP BY d ORDER BY d`, [days]),
+      LEFT JOIN orders o ON o.status = 'confirmed' AND (o.created_at AT TIME ZONE 'America/Sao_Paulo')::date = d::date GROUP BY d ORDER BY d`, [days]),
     many(`SELECT oi.product_name AS name, sum(oi.quantity)::int AS quantity, sum(oi.quantity * oi.unit_price_cents)::bigint AS revenue_cents
-      FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.status = 'confirmed' AND o.paid_at > now() - make_interval(days => $1)
+      FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.status = 'confirmed' AND o.created_at > now() - make_interval(days => $1)
       GROUP BY oi.product_name ORDER BY quantity DESC, revenue_cents DESC LIMIT 5`, [days]),
     many("SELECT id, name, stock, low_stock_threshold, image_url FROM product_catalog WHERE status = 'active' AND stock <= low_stock_threshold ORDER BY stock, name LIMIT 6"),
-    many("SELECT id, customer_name, total_cents, paid_at, fulfillment_status FROM orders WHERE status = 'confirmed' ORDER BY paid_at DESC LIMIT 6"),
+    many("SELECT id, customer_name, total_cents, created_at, paid_at, fulfillment_status FROM orders WHERE status = 'confirmed' ORDER BY created_at DESC LIMIT 6"),
   ]);
   res.json({ totals, series, top_products: top, low_stock: lowStock, recent_sales: recent });
 }
 
 // ───────────── Pedidos ─────────────
-const VIEW = { sales: "o.paid_at IS NOT NULL", attempts: 'o.paid_at IS NULL', attention: 'o.needs_attention IS NOT NULL', all: 'true' };
+const VIEW = { active: "o.status = 'confirmed'", receivable: "o.status = 'confirmed' AND o.paid_at IS NULL", cancelled: "o.status = 'cancelled'", all: 'true' };
 export async function orders(req, res) {
-  const { q, view, payment_status, fulfillment_status, from, to, page } = req.valid.query;
+  const { q, view, fulfillment_status, from, to, page } = req.valid.query;
   const where = [VIEW[view]];
   const params = [];
   const add = (sql, v) => { params.push(v); where.push(sql.replaceAll('?', `$${params.length}`)); };
@@ -80,12 +75,10 @@ export async function orders(req, res) {
     if (/^#?\d{1,12}$/.test(q)) add('o.id = ?::bigint', q.replace('#', ''));
     else add("(o.customer_name ILIKE ? OR o.customer_email ILIKE ?)", like(q));
   }
-  if (payment_status) add('o.payment_status = ?', payment_status);
   if (fulfillment_status) add('o.fulfillment_status = ?', fulfillment_status);
   if (from) add("o.created_at >= (?::date::timestamp AT TIME ZONE 'America/Sao_Paulo')", from);
   if (to) add("o.created_at < ((?::date + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo')", to);
-  const rows = await many(`SELECT o.id, o.customer_name, o.customer_email, o.created_at, o.paid_at, o.total_cents, o.status, o.payment_status, o.payment_method, o.fulfillment_status,
-      o.needs_attention IS NOT NULL AS attention, count(*) OVER () AS full_count
+  const rows = await many(`SELECT o.id, o.customer_name, o.customer_email, o.created_at, o.paid_at, o.total_cents, o.status, o.fulfillment_status, count(*) OVER () AS full_count
     FROM orders o WHERE ${where.join(' AND ')} ORDER BY o.created_at DESC, o.id DESC LIMIT ${PER_PAGE} OFFSET $${params.length + 1}`, [...params, (page - 1) * PER_PAGE]);
   res.json(paged(rows, page));
 }
@@ -98,34 +91,22 @@ export async function updateFulfillment(req, res) {
   await transaction(async (db) => {
     const o = await one('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id], db);
     if (!o) throw notFound('Pedido');
-    if (o.payment_status !== 'approved') throw new AppError(409, 'NOT_PAID', 'A entrega só avança depois do pagamento aprovado pelo gateway.');
-    if (next === 'cancelled') throw new AppError(409, 'REFUND_FIRST', 'Para cancelar um pedido pago, use "Reembolsar".');
+    if (o.status === 'cancelled') throw new AppError(409, 'ORDER_CLOSED', 'Este pedido foi cancelado.');
     await query('UPDATE orders SET fulfillment_status = $2, tracking_code = $3 WHERE id = $1', [id, next, tracking_code || null], db);
     if (o.fulfillment_status !== next || note) await recordHistory(db, id, 'fulfillment', o.fulfillment_status, next, 'admin', { adminId: req.admin.id, note: note || null });
   });
   await audit(req, 'fulfillment', 'order', id, { status: next });
   await sendOrder(res, id);
 }
-export async function syncOrder(req, res) {
-  try { await reconcileOrder(req.valid.params.id, { all: true }); } catch (err) {
-    if (err instanceof GatewayError) throw new AppError(502, 'GATEWAY_UNAVAILABLE', env.mp.accessToken ? `O Mercado Pago não respondeu: ${err.message}` : 'Configure MP_ACCESS_TOKEN no .env para consultar o gateway.');
-    throw err;
-  }
-  await sendOrder(res, req.valid.params.id);
+export async function markPaid(req, res) {
+  const { id } = req.valid.params;
+  await setPaid(id, req.valid.body.received, req.admin.id);
+  await audit(req, 'payment', 'order', id, req.valid.body);
+  await sendOrder(res, id);
 }
 export async function cancel(req, res) {
   await cancelOrder(req.valid.params.id, { source: 'admin', adminId: req.admin.id, note: 'Cancelado pela loja' });
   await audit(req, 'cancel', 'order', req.valid.params.id);
-  await sendOrder(res, req.valid.params.id);
-}
-export async function refund(req, res) {
-  await audit(req, 'refund', 'order', req.valid.params.id);
-  await refundOrder(req.valid.params.id);
-  await sendOrder(res, req.valid.params.id);
-}
-export async function resolveAttention(req, res) {
-  await query('UPDATE orders SET needs_attention = NULL WHERE id = $1', [req.valid.params.id]);
-  await audit(req, 'resolve_attention', 'order', req.valid.params.id);
   await sendOrder(res, req.valid.params.id);
 }
 
@@ -308,7 +289,7 @@ export const resource = (table) => {
 export async function customers(req, res) {
   const { q, page } = req.valid.query;
   const rows = await many(`SELECT u.id, u.name, u.email, u.phone, u.created_at, count(o.id) FILTER (WHERE o.status = 'confirmed') AS purchases,
-      COALESCE(sum(o.total_cents) FILTER (WHERE o.status = 'confirmed'), 0)::bigint AS spent_cents, max(o.paid_at) AS last_purchase, count(*) OVER () AS full_count
+      COALESCE(sum(o.total_cents) FILTER (WHERE o.status = 'confirmed'), 0)::bigint AS spent_cents, max(o.created_at) FILTER (WHERE o.status = 'confirmed') AS last_purchase, count(*) OVER () AS full_count
     FROM users u LEFT JOIN orders o ON o.user_id = u.id WHERE u.anonymized_at IS NULL AND ($1::text IS NULL OR u.name ILIKE $1 OR u.email ILIKE $1)
     GROUP BY u.id ORDER BY u.created_at DESC, u.id DESC LIMIT ${PER_PAGE} OFFSET $2`, [q ? like(q) : null, (page - 1) * PER_PAGE]);
   res.json(paged(rows, page));
@@ -319,7 +300,7 @@ export async function customer(req, res) {
   if (!user) throw notFound('Cliente');
   const [addresses, list] = await Promise.all([
     many('SELECT * FROM addresses WHERE user_id = $1 ORDER BY is_default DESC, id', [id]),
-    many('SELECT id, created_at, paid_at, total_cents, status, payment_status, fulfillment_status FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 200', [id]),
+    many('SELECT id, created_at, paid_at, total_cents, status, fulfillment_status FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 200', [id]),
   ]);
   res.json({ customer: { ...user, addresses, orders: list } });
 }
@@ -328,7 +309,6 @@ export async function handleMessage(req, res) {
   await query('UPDATE contact_messages SET handled_at = CASE WHEN $2 THEN now() END WHERE id = $1', [req.valid.params.id, req.valid.body.handled]);
   res.json({ ok: true });
 }
-export const webhookEvents = async (_req, res) => res.json({ items: await many('SELECT id, topic, resource_id, status, attempts, error, order_id, received_at, processed_at FROM webhook_events ORDER BY received_at DESC LIMIT 100') });
 
 // ───────────── Configurações, frete e equipe ─────────────
 export const settings = async (_req, res) => res.json({
